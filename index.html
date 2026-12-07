@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <title>Patient record | SMART Patient App</title>
+  <title>LabZenvora | My laboratory results</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <style>
     :root {
@@ -43,16 +43,38 @@
       .result-grid dt { border-bottom: 0; padding-bottom: 0; }
       .result-grid dd { padding-top: 0; }
     }
+    :root { color:#103C4C; background:#F5F8FA; }
+    main { width:min(100%,64rem); }
+    .brand { display:flex; align-items:center; gap:1rem; background:#103C4C; color:white; padding:1.2rem; border-radius:1rem; margin-bottom:1.6rem; }
+    .brand-name { font-size:1.7rem; letter-spacing:-.04em; }
+    .brand p { margin:0; font-size:.9rem; }
+    section { border-radius:1rem; box-shadow:0 3px 14px #103c4c09; padding:1.5rem; }
+    nav { display:flex; flex-wrap:wrap; gap:.6rem; margin:1rem 0; }
+    nav a { background:white; border:1px solid #b9d5d4; padding:.65rem .9rem; border-radius:.5rem; color:#103C4C; }
+    .primary, button { display:inline-block; background:#103C4C; color:white; padding:.75rem 1rem; border:0; border-radius:.5rem; font:inherit; font-weight:650; cursor:pointer; }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    button:focus-visible { outline:3px solid #087c82; outline-offset:3px; }
+    #signed-out ul { list-style:none; padding:0; display:flex; flex-wrap:wrap; align-items:center; gap:1rem; }
+    .lab-row { border-top:1px solid #d8e0e8; padding:1rem 0; }
+    .lab-row h3 { font-size:1rem; margin:0 0 .3rem; }
+    .lab-row p { margin:.25rem 0; }
+    @media(max-width:30rem) { section { padding:1rem; } .brand { padding:.8rem; } .brand-name { font-size:1.4rem; } }
   </style>
 </head>
 <body>
   <main>
-    <h1>Patient record</h1>
+    <header class="brand">
+      <svg aria-hidden="true" viewBox="0 0 80 80" width="58" height="58"><path d="M29 12H51M33 12V31L16 60Q13 67 23 67H57Q67 67 64 60L47 31V12" stroke="white" stroke-width="3.5" stroke-linecap="round" fill="none"/><path d="M25 44H55L63 60Q65 65 56 65H24Q16 65 20 59Z" fill="#24C9B5"/><path d="M23 52H32L37 42L44 59L49 52H58" stroke="white" stroke-width="3" fill="none"/></svg>
+      <div><strong class="brand-name">LabZenvora</strong><p>Your results. Your health. Your clarity.</p></div>
+    </header>
+    <h1>My laboratory results</h1>
+    <p class="muted">Your personal health dashboard · SMART on FHIR sandbox</p>
+    <nav id="dashboard-nav" hidden aria-label="Patient dashboard"><a href="#record">My profile</a><a href="#results-section">Recent results</a><a href="#lab-reports">Lab reports</a><a href="#summary">Health summary</a></nav>
 
     <section id="signed-out">
-      <p>Sign in as the patient to view the information in your sandbox record.</p>
+      <h2>Welcome to LabZenvora</h2><p>Access your laboratory results and health information in one place. Sign in using a synthetic sandbox patient.</p>
       <ul>
-        <li><a href="./launch.html">Sign in</a></li>
+        <li><a class="primary" href="./launch.html">Sign in to my record</a></li>
         <li><a href="./health.html">Health check</a></li>
       </ul>
     </section>
@@ -80,6 +102,12 @@
       </dl>
     </section>
 
+    <section id="lab-reports" hidden aria-labelledby="lab-title">
+      <h2 id="lab-title">Laboratory results</h2>
+      <p class="muted">Individual laboratory observations from your record. These are not complete diagnostic report documents.</p>
+      <p id="lab-status" role="status">Loading laboratory results…</p>
+      <div id="lab-items"></div>
+    </section>
     <section id="summary" hidden aria-labelledby="summary-title">
       <h2 id="summary-title">International Patient Summary (draft)</h2>
       <p id="summary-status" role="status">Loading summary…</p>
@@ -105,6 +133,8 @@
         sessionReady = true;
         return client.patient.read().then(function (patient) {
           showPatient(patient);
+          document.getElementById("dashboard-nav").hidden = false;
+          loadLabResults(client).catch(function () { document.getElementById("lab-status").textContent = "Unable to load laboratory results. Please try again."; });
           document.getElementById("results-section").hidden = false;
           document.getElementById("sign-out-row").hidden = false;
           loadSummary(client, patient).catch(function () {
@@ -400,6 +430,37 @@
       } catch(e) { status.textContent="Could not create the encrypted link. Use the HTTPS GitHub Pages site and try again."; }
     }
     document.getElementById("create-link").addEventListener("click",createHealthLink);
+
+    // Requests laboratory-category Observations for the authorized patient and shows values,
+    // dates, reported interpretations and reference ranges without inventing clinical thresholds.
+    async function loadLabResults(client) {
+      document.getElementById("lab-reports").hidden = false;
+      if (!client.patient.id) throw new Error("Missing patient context");
+      var records = await client.request("Observation?patient=" + encodeURIComponent(client.patient.id) +
+        "&category=" + encodeURIComponent("http://terminology.hl7.org/CodeSystem/observation-category|laboratory") +
+        "&_count=100", {flat:true,pageLimit:0});
+      if (!Array.isArray(records)) records = (records.entry || []).map(function(e){return e.resource;});
+      records = records.filter(function(r){return r && r.resourceType === "Observation";});
+      records.sort(function(a,b){return (Date.parse(observationDate(b))||0)-(Date.parse(observationDate(a))||0);});
+      var status = document.getElementById("lab-status");
+      status.textContent = records.length ? records.length + " laboratory results" : "No laboratory results were returned for this patient.";
+      var root = document.getElementById("lab-items");
+      records.forEach(function(r){
+        var row = document.createElement("article"); row.className="lab-row";
+        var title = document.createElement("h3"); title.textContent=clinicalLabel(r.code); row.appendChild(title);
+        var value = document.createElement("p"); value.className="result-value";
+        value.textContent = r.valueQuantity ? quantityText(r) : r.valueCodeableConcept ? clinicalLabel(r.valueCodeableConcept) :
+          r.valueString || (typeof r.valueBoolean === "boolean" ? String(r.valueBoolean) : "Not recorded");
+        row.appendChild(value);
+        var details = [dateText(r), r.status ? "Status: "+r.status : ""];
+        if (Array.isArray(r.interpretation)) details.push("Reported interpretation: "+r.interpretation.map(clinicalLabel).join(", "));
+        if (Array.isArray(r.referenceRange)) details.push("Reference range: "+r.referenceRange.map(function(range){
+          return range.text || [range.low ? quantityText({valueQuantity:range.low}) : "",range.high ? quantityText({valueQuantity:range.high}) : ""].filter(Boolean).join(" – ") || "Not recorded";
+        }).join("; "));
+        details.filter(Boolean).forEach(function(t){var p=document.createElement("p");p.className="muted";p.textContent=t;row.appendChild(p);});
+        root.appendChild(row);
+      });
+    }
   </script>
 </body>
 </html>
