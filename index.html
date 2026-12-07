@@ -84,8 +84,12 @@
   <script>
     // Starts the existing SMART OAuth session, reads the authorized Patient,
     // and then requests only that patient's Observations. Identity remains visible if results fail.
+    var authParams = new URLSearchParams(location.search);
+    var authCallback = authParams.has("code") || authParams.has("error") || authParams.has("state");
+    var sessionReady = false;
     FHIR.oauth2.ready()
       .then(function (client) {
+        sessionReady = true;
         return client.patient.read().then(function (patient) {
           showPatient(patient);
           document.getElementById("results-section").hidden = false;
@@ -95,7 +99,11 @@
             .catch(showObservationError);
         });
       })
-      .catch(showPatientError);
+      .catch(function () {
+        // A visitor without a SMART session should see the normal sign-in links, not an error.
+        // An OAuth callback or a failed Patient read still gets a visible error.
+        if (authCallback || sessionReady) showPatientError();
+      });
 
     // Clears this app's local SMART session and returns to the signed-out view.
     document.getElementById("sign-out").addEventListener("click", function (event) {
