@@ -24,8 +24,8 @@
     .identity-grid, .result-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 0.75rem 1rem; }
     dt { font-weight: 650; }
     dd { margin: 0; overflow-wrap: anywhere; }
-    .result-grid > div { padding: 0.85rem 0; border-bottom: 1px solid #e2e7ed; }
-    .result-grid > div:last-child { border-bottom: 0; }
+    .result-grid > div { display: contents; }\n    .result-grid dt, .result-grid dd { padding: 0.85rem 0; border-bottom: 1px solid #e2e7ed; }
+
     .result-value { display: block; font-size: 1.1rem; font-weight: 650; }
     .result-date { display: block; margin-top: 0.15rem; color: #465564; font-size: 0.9rem; }
     .status { margin: 0.75rem 0 0; }
@@ -38,7 +38,7 @@
       body { padding: 0.75rem; }
       section { padding: 1rem; }
       .identity-grid, .result-grid { grid-template-columns: 1fr; gap: 0.2rem; }
-      .identity-grid dd { margin-bottom: 0.55rem; }
+      .identity-grid dd { margin-bottom: 0.55rem; }\n      .result-grid dt { border-bottom: 0; padding-bottom: 0; }\n      .result-grid dd { padding-top: 0; }
     }
   </style>
 </head>
@@ -82,56 +82,54 @@
   </main>
 
   <script>
-    var params = new URLSearchParams(location.search);
-    var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
-
-    // Waits for the existing SMART sign-in, then reads the signed-in Patient.
-    // It displays Patient.name, gender, and birthDate before requesting observations.
+    // Starts the existing SMART OAuth session, reads the authorized Patient,
+    // and then requests only that patient's Observations. Identity remains visible if results fail.
     FHIR.oauth2.ready()
       .then(function (client) {
         return client.patient.read().then(function (patient) {
           showPatient(patient);
           document.getElementById("results-section").hidden = false;
           document.getElementById("sign-out-row").hidden = false;
-          return loadObservations(client, client.patient.id);
+          return loadObservations(client, client.patient.id)
+            .then(showObservations)
+            .catch(showObservationError);
         });
       })
-      .then(showObservations)
-      .catch(function (error) {
-        showError(error);
-      });
+      .catch(showPatientError);
 
-    // Keeps sign-out local to this SMART app by clearing its session and returning to the signed-out page.
+    // Clears this app's local SMART session and returns to the signed-out view.
     document.getElementById("sign-out").addEventListener("click", function (event) {
       event.preventDefault();
       sessionStorage.clear();
       location.href = "./";
     });
 
-    // Formats the patient's FHIR name list safely, preferring official and then text or available given/family fields.
+    // Reads Patient.name, a list, to display a name even if given or family is missing.
     function formatName(patient) {
-      var names = Array.isArray(patient.name) ? patient.name : [];
-      var name = names.filter(function (item) { return item && item.use === "official"; })[0] || names[0];
-      if (!name) return "Name not recorded";
+      var names = Array.isArray(patient.name) ? patient.name.filter(Boolean) : [];
+      var name = names.find(function (item) { return item.use === "official"; }) || names[0];
+      if (!name) return "Not recorded";
       if (name.text) return name.text;
       var given = Array.isArray(name.given) ? name.given.filter(Boolean).join(" ") : "";
-      return (given + " " + (name.family || "")).trim() || "Name not recorded";
+      return [given, name.family].filter(Boolean).join(" ") || "Not recorded";
     }
 
-    // Calculates age from Patient.birthDate and shows a readable fallback when the date is missing or invalid.
+    // Reads Patient.birthDate to calculate age; incomplete dates cannot reliably give an exact age.
     function formatAge(birthDate) {
-      if (!birthDate || !/^\\d{4}(-\\d{2}(-\\d{2})?)?$/.test(birthDate)) return "Not recorded";
-      var parts = birthDate.split("-");
-      var year = Number(parts[0]);
-      var month = Number(parts[1] || 1) - 1;
-      var day = Number(parts[2] || 1);
+      if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) return "Not recorded";
+      var parts = birthDate.split("-").map(Number);
+      var year = parts[0], month = parts[1], day = parts[2];
+      var check = new Date(Date.UTC(year, month - 1, day));
+      if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 ||
+          check.getUTCDate() !== day) return "Not recorded";
       var today = new Date();
       var age = today.getFullYear() - year;
-      if (today.getMonth() < month || (today.getMonth() === month && today.getDate() < day)) age -= 1;
+      if (today.getMonth() + 1 < month ||
+          (today.getMonth() + 1 === month && today.getDate() < day)) age--;
       return age >= 0 ? age + " years" : "Not recorded";
     }
 
-    // Shows Patient.name, Patient.gender, Patient.birthDate, and the age calculated from birthDate.
+    // Reads Patient.name, gender, and birthDate to show the signed-in patient's identity first.
     function showPatient(patient) {
       document.getElementById("signed-out").hidden = true;
       document.getElementById("record").hidden = false;
@@ -141,125 +139,138 @@
       document.getElementById("patient-age").textContent = formatAge(patient.birthDate);
     }
 
-    // Requests only the six required Observation codes for the authorized patient's id; each search reads Bundle.entry.resource.
+    // Requests only the six LOINC Observation codes for client.patient.id and reads Bundle.entry.resource,
+    // including additional Bundle pages. Students should see four recent result rows or an empty state.
     function loadObservations(client, patientId) {
+      if (!patientId) return Promise.reject(new Error("No patient was selected at sign-in."));
       var codes = ["8302-2", "85354-9", "8480-6", "8462-4", "2085-9", "13457-7"];
-      return Promise.all(codes.map(function (code) {
-        var query = "Observation?patient=" + encodeURIComponent(patientId)
-          + "&code=" + encodeURIComponent("http://loinc.org|" + code)
-          + "&_sort=-date&_count=100";
-        return client.request(query).then(function (bundle) {
-          return ((bundle && bundle.entry) || []).map(function (entry) {
-            return entry && entry.resource;
-          }).filter(Boolean);
+      var url = "Observation?patient=" + encodeURIComponent(patientId) +
+        "&code=" + encodeURIComponent(codes.map(function (code) {
+          return "http://loinc.org|" + code;
+        }).join(",")) + "&_count=100";
+      return client.request(url, { pageLimit: 0, flat: true }).then(function (resources) {
+        // fhirclient can flatten paginated Bundles; handle a single Bundle for compatibility.
+        if (Array.isArray(resources)) return resources.filter(function (resource) {
+          return resource && resource.resourceType === "Observation";
         });
-      })).then(function (groups) {
-        return groups.reduce(function (all, group) { return all.concat(group); }, []);
+        return ((resources && resources.entry) || []).map(function (entry) {
+          return entry && entry.resource;
+        }).filter(function (resource) {
+          return resource && resource.resourceType === "Observation";
+        });
       });
     }
 
-    // Reads Observation.code.coding to match the requested LOINC code and ignores resources without a usable coding.
+    // Reads Observation.code.coding, restricted to LOINC, to match each requested measurement.
     function hasCode(observation, code) {
       var codings = observation && observation.code && Array.isArray(observation.code.coding)
         ? observation.code.coding : [];
       return codings.some(function (coding) {
-        return coding && coding.code === code
-          && (!coding.system || coding.system === "http://loinc.org");
+        return coding && coding.code === code && coding.system === "http://loinc.org";
       });
     }
 
-    // Reads Observation.effectiveDateTime first and Observation.issued second to compare result recency.
+    // Reads Observation.effectiveDateTime or issued to determine the measurement's date.
     function observationDate(observation) {
-      return (observation && observation.effectiveDateTime)
-        || (observation && observation.issued)
-        || "";
+      return observation && (observation.effectiveDateTime || observation.issued) || "";
     }
 
-    // Selects the most recent matching Observation using effectiveDateTime or issued.
+    // Selects the most recent Observation for a LOINC code by effectiveDateTime or issued.
     function latestObservation(observations, code) {
       return observations.filter(function (item) { return hasCode(item, code); })
         .sort(function (a, b) {
-          var aTime = Date.parse(observationDate(a)) || 0;
-          var bTime = Date.parse(observationDate(b)) || 0;
-          return bTime - aTime;
+          return (Date.parse(observationDate(b)) || 0) -
+            (Date.parse(observationDate(a)) || 0);
         })[0] || null;
     }
 
-    // Reads Observation.valueQuantity.value and unit (or code) and returns a value with its unit, or Not recorded.
+    // Reads Observation.valueQuantity.value and unit; missing values say "Not recorded".
     function quantityText(observation) {
       var quantity = observation && observation.valueQuantity;
-      if (!quantity || quantity.value == null) return "Not recorded";
-      var unit = quantity.unit || quantity.code || "";
-      return String(quantity.value) + (unit ? " " + unit : "");
+      if (!quantity || quantity.value == null || !Number.isFinite(Number(quantity.value)))
+        return "Not recorded";
+      return String(quantity.value) + (quantity.unit || quantity.code ?
+        " " + (quantity.unit || quantity.code) : "");
     }
 
-    // Reads effectiveDateTime or issued from an Observation and formats the date for the patient-facing result row.
+    // Reads effectiveDateTime or issued and displays a readable result date when available.
     function dateText(observation) {
       var value = observationDate(observation);
       if (!value) return "";
       var date = new Date(value);
-      if (isNaN(date.getTime())) return "";
+      if (Number.isNaN(date.getTime())) return "";
       return "Date: " + new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(date);
     }
 
-    // Reads the blood-pressure panel's component.code and component.valueQuantity fields for systolic and diastolic values.
+    // Reads a blood pressure panel's component codes and valueQuantity fields for both readings.
     function panelBloodPressure(panel) {
       var components = panel && Array.isArray(panel.component) ? panel.component : [];
-      var systolic = components.filter(function (item) { return hasCode(item, "8480-6"); })[0];
-      var diastolic = components.filter(function (item) { return hasCode(item, "8462-4"); })[0];
       return {
-        systolic: systolic ? quantityText({ valueQuantity: systolic.valueQuantity }) : "Not recorded",
-        diastolic: diastolic ? quantityText({ valueQuantity: diastolic.valueQuantity }) : "Not recorded"
+        systolic: quantityText(components.find(function (item) { return hasCode(item, "8480-6"); })),
+        diastolic: quantityText(components.find(function (item) { return hasCode(item, "8462-4"); }))
       };
     }
 
-    // Renders the four requested result rows from Observation resources, preferring the blood-pressure panel over separate readings.
+    // Reads quantities from two blood pressure components or separate Observations
+    // and displays the pair with a shared unit rather than repeating mmHg twice.
+    function bloodPressureText(systolic, diastolic) {
+      if (systolic === "Not recorded" && diastolic === "Not recorded") return "Not recorded";
+      var left = systolic === "Not recorded" ? "Not recorded" : systolic;
+      var right = diastolic === "Not recorded" ? "Not recorded" : diastolic;
+      var matchLeft = left.match(/^(.+) (mmHg|mm\[Hg\])$/i);
+      var matchRight = right.match(/^(.+) (mmHg|mm\[Hg\])$/i);
+      if (matchLeft && matchRight) return matchLeft[1] + "/" + matchRight[1] + " mmHg";
+      return left + " / " + right;
+    }
+
+    // Reads matching Observation values and dates, prioritizes the blood pressure panel,
+    // and shows Height, Blood pressure, HDL, and LDL or the sandbox's no-data message.
     function showObservations(observations) {
       document.getElementById("results-loading").hidden = true;
-      document.getElementById("results-list").hidden = false;
       if (!observations.length) {
-        document.getElementById("results-list").hidden = true;
         document.getElementById("results-empty").hidden = false;
         return;
       }
-
+      document.getElementById("results-list").hidden = false;
       var height = latestObservation(observations, "8302-2");
       var hdl = latestObservation(observations, "2085-9");
       var ldl = latestObservation(observations, "13457-7");
       var panel = latestObservation(observations, "85354-9");
       var systolic = latestObservation(observations, "8480-6");
       var diastolic = latestObservation(observations, "8462-4");
-
       setResult("height", quantityText(height), dateText(height));
       setResult("hdl", quantityText(hdl), dateText(hdl));
       setResult("ldl", quantityText(ldl), dateText(ldl));
-
-      if (panel) {
-        var panelValues = panelBloodPressure(panel);
-        if (panelValues.systolic === "Not recorded" && systolic) panelValues.systolic = quantityText(systolic);
-        if (panelValues.diastolic === "Not recorded" && diastolic) panelValues.diastolic = quantityText(diastolic);
-        setResult("bp", panelValues.systolic + " / " + panelValues.diastolic, dateText(panel));
-      } else {
-        setResult("bp",
-          (systolic ? quantityText(systolic) : "Not recorded") + " / "
-            + (diastolic ? quantityText(diastolic) : "Not recorded"),
-          dateText(systolic || diastolic));
-      }
+      var values = panel ? panelBloodPressure(panel) : {
+        systolic: "Not recorded", diastolic: "Not recorded"
+      };
+      if (values.systolic === "Not recorded") values.systolic = quantityText(systolic);
+      if (values.diastolic === "Not recorded") values.diastolic = quantityText(diastolic);
+      var bpDate = panel && (panelBloodPressure(panel).systolic !== "Not recorded" ||
+        panelBloodPressure(panel).diastolic !== "Not recorded") ? panel : (systolic || diastolic || panel);
+      setResult("bp", bloodPressureText(values.systolic, values.diastolic), dateText(bpDate));
     }
 
-    // Writes a formatted Observation value and its available result date into the matching visible row.
+    // Writes each visible result row's valueQuantity and measurement date as text.
     function setResult(id, value, date) {
       document.getElementById(id + "-value").textContent = value;
       document.getElementById(id + "-date").textContent = date || "";
     }
 
-    // Displays a plain-language error without hiding a patient identity that has already loaded.
-    function showError(error) {
-      var node = document.getElementById("error");
-      node.hidden = false;
-      node.textContent = "We couldn't load the patient record. " + ((error && error.message) || "Please sign in again and try once more.");
+    // Explains a failed Observation request without hiding the already loaded Patient identity.
+    function showObservationError() {
       document.getElementById("results-loading").hidden = true;
-      document.getElementById("results-section").hidden = false;
+      document.getElementById("results-error").textContent =
+        "We couldn't load recent results. Please sign out, sign in again, and try once more.";
+      document.getElementById("results-error").hidden = false;
+    }
+
+    // Explains a failed SMART sign-in or Patient read while preserving the signed-out links.
+    function showPatientError() {
+      document.getElementById("results-loading").hidden = true;
+      document.getElementById("error").textContent =
+        "We couldn't load the patient record. Please sign in again and try once more.";
+      document.getElementById("error").hidden = false;
     }
   </script>
 </body>
