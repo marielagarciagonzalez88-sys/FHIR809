@@ -7,22 +7,29 @@
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 52rem; line-height: 1.5; padding: 0 1rem; color: #172b3a; }
+    :root { color-scheme: light; --ink: #183b3a; --teal: #087e75; --mint: #e9f5f1; --paper: #ffffff; --line: #d5e5df; }
+    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 52rem; line-height: 1.55; padding: 0 1rem; color: var(--ink); background: #f3f8f6; }
+    main { background: var(--paper); padding: clamp(1.25rem, 4vw, 2.5rem); border-radius: 1rem; box-shadow: 0 8px 30px #183b3a12; }
+    h1, h2 { color: var(--ink); }
+    h1 { margin-bottom: .2rem; font-size: clamp(2rem, 5vw, 2.7rem); }
+    a { color: var(--teal); font-weight: 600; }
+    button { color: white; background: var(--teal); border: 0; border-radius: .5rem; padding: .65rem 1rem; cursor: pointer; }
+    button:hover { background: #06665f; }
     section { margin-top: 1.5rem; }
     h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
     ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
     button, textarea { font: inherit; }
     textarea { width: 100%; min-height: 6rem; }
     .error { color: #8a1f1f; }
-    .muted { color: #444; }
+    .muted { color: #506764; }
     #qr { display: none; margin-top: 0.75rem; }
-    .result-card { border: 1px solid #d8e2e8; border-radius: .6rem; padding: 1rem; margin: 1rem 0; }
+    .result-card { border: 1px solid var(--line); border-radius: .6rem; padding: 1rem; margin: 1rem 0; background: #fcfefd; }
     .result-card h3 { margin: 0 0 .4rem; }
     .result-current { font-size: 1.15rem; font-weight: 650; }
     .history-table { width: 100%; border-collapse: collapse; margin-top: .5rem; }
-    .history-table th, .history-table td { text-align: left; padding: .45rem; border-bottom: 1px solid #e2e8ec; }
+    .history-table th, .history-table td { text-align: left; padding: .45rem; border-bottom: 1px solid var(--line); }
     .history-table th { font-size: .9rem; }
-    .result-note { background: #f2f7f8; padding: .75rem; border-radius: .4rem; }
+    .result-note { background: var(--mint); border-left: 4px solid var(--teal); padding: .75rem; border-radius: .4rem; }\n    .intro { max-width: 42rem; font-size: 1.08rem; }
   </style>
 </head>
 <body>
@@ -31,7 +38,7 @@
     <p class="muted">Your results. Your health. Your clarity.</p>
 
     <section id="signed-out">
-      <p>Sign in to see your lab results and compare them with earlier results from your record.</p>
+      <p class="intro">See your latest lab results and compare them with earlier results, all in one place. Sign in with the SMART test patient account to get started.</p>
       <ul>
         <li><a href="./launch.html">Sign in</a></li>
         <li><a href="./health.html">Health check</a></li>
@@ -52,7 +59,7 @@
       <ul id="immunizations"></ul>
       <section aria-labelledby="results-heading">
         <h2 id="results-heading">Your lab results and history</h2>
-        <p class="result-note">See your newest result and earlier results for each test. Dates and values are shown as recorded. This educational app does not diagnose or explain what a result means.</p>
+        <p class="result-note">Each test shows its newest result first, with earlier results available to compare. Information is shown as recorded in the test system; ask your care team what it means.</p>
         <div id="results" aria-live="polite"></div>
       </section>
 
