@@ -9,16 +9,36 @@
     body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 42rem; line-height: 1.55; padding: 0 1rem; color: #183b3a; background: #f3f8f6; }
     main { background: #fff; padding: clamp(1.25rem, 4vw, 2.5rem); border-radius: 1rem; box-shadow: 0 8px 30px #183b3a12; }
     h1 { margin-bottom: .5rem; }
+    button { float: right; color: white; background: #087e75; border: 0; border-radius: .5rem; padding: .6rem .9rem; font: inherit; cursor: pointer; }
     p { color: #506764; }
   </style>
 </head>
 <body>
   <main>
-    <h1>Sign in to LabZenvora</h1>
-    <p>Sign in to the SMART test server to see your latest lab results and compare them with earlier results from your record.</p>
+    <button id="language-toggle" type="button">Español</button>
+    <h1 id="page-title">Sign in to LabZenvora</h1>
+    <p id="intro">Sign in to the SMART test server to see your latest lab results and compare them with earlier results from your record.</p>
     <p id="error"></p>
   </main>
   <script>
+    var pageLanguage = localStorage.getItem("labzenvora-language") || "en";
+    function setSignInLanguage() {
+      var spanish = pageLanguage === "es";
+      document.documentElement.lang = pageLanguage;
+      document.title = spanish ? "Iniciar sesión | LabZenvora" : "Sign in | LabZenvora";
+      document.getElementById("page-title").textContent = spanish ? "Inicia sesión en LabZenvora" : "Sign in to LabZenvora";
+      document.getElementById("intro").textContent = spanish
+        ? "Inicia sesión en el servidor de prueba SMART para consultar tus resultados de laboratorio más recientes y compararlos con los anteriores de tu expediente."
+        : "Sign in to the SMART test server to see your latest lab results and compare them with earlier results from your record.";
+      document.getElementById("language-toggle").textContent = spanish ? "English" : "Español";
+    }
+    document.getElementById("language-toggle").addEventListener("click", function () {
+      pageLanguage = pageLanguage === "en" ? "es" : "en";
+      localStorage.setItem("labzenvora-language", pageLanguage);
+      setSignInLanguage();
+    });
+    setSignInLanguage();
+
     // Patient standalone against the SMART Health IT R4 sandbox.
     // The sandbox reads the "/sim/..." segment and shows a patient login
     // because the launch type is patient-standalone (the 3 below).
