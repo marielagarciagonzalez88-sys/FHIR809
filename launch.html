@@ -5,11 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sign in | LabZenvora</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 42rem; line-height: 1.55; padding: 0 1rem; color: #183b3a; background: #f3f8f6; }
+    main { background: #fff; padding: clamp(1.25rem, 4vw, 2.5rem); border-radius: 1rem; box-shadow: 0 8px 30px #183b3a12; }
+    h1 { margin-bottom: .5rem; }
+    p { color: #506764; }
+  </style>
 </head>
 <body>
   <main>
     <h1>Sign in to LabZenvora</h1>
-    <p>You will sign in to the SMART test server. When you return, LabZenvora will show your laboratory results and any earlier results available in your record.</p>
+    <p>Sign in to the SMART test server to see your latest lab results and compare them with earlier results from your record.</p>
     <p id="error"></p>
   </main>
   <script>
