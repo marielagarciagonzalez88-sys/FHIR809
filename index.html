@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>My summary | SMART Patient App</title>
+  <title>LabZenvora | Results and history</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 40rem; line-height: 1.45; padding: 0 1rem; }
+    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 52rem; line-height: 1.5; padding: 0 1rem; color: #172b3a; }
     section { margin-top: 1.5rem; }
     h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
     ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
@@ -16,14 +16,22 @@
     .error { color: #8a1f1f; }
     .muted { color: #444; }
     #qr { display: none; margin-top: 0.75rem; }
+    .result-card { border: 1px solid #d8e2e8; border-radius: .6rem; padding: 1rem; margin: 1rem 0; }
+    .result-card h3 { margin: 0 0 .4rem; }
+    .result-current { font-size: 1.15rem; font-weight: 650; }
+    .history-table { width: 100%; border-collapse: collapse; margin-top: .5rem; }
+    .history-table th, .history-table td { text-align: left; padding: .45rem; border-bottom: 1px solid #e2e8ec; }
+    .history-table th { font-size: .9rem; }
+    .result-note { background: #f2f7f8; padding: .75rem; border-radius: .4rem; }
   </style>
 </head>
 <body>
   <main>
-    <h1>My summary</h1>
+    <h1>LabZenvora</h1>
+    <p class="muted">Your results. Your health. Your clarity.</p>
 
     <section id="signed-out">
-      <p>Sign in as the patient. This app builds an International Patient Summary from your sandbox record, then a SMART Health Link you can scan.</p>
+      <p>Sign in to see your lab results and compare them with earlier results from your record.</p>
       <ul>
         <li><a href="./launch.html">Sign in</a></li>
         <li><a href="./health.html">Health check</a></li>
@@ -42,8 +50,11 @@
       <ul id="medications"></ul>
       <h2>Immunizations</h2>
       <ul id="immunizations"></ul>
-      <h2>Results</h2>
-      <ul id="results"></ul>
+      <section aria-labelledby="results-heading">
+        <h2 id="results-heading">Your lab results and history</h2>
+        <p class="result-note">See your newest result and earlier results for each test. Dates and values are shown as recorded. This educational app does not diagnose or explain what a result means.</p>
+        <div id="results" aria-live="polite"></div>
+      </section>
 
       <section>
         <h2>SMART Health Link</h2>
@@ -108,11 +119,20 @@
     }
 
     function search(client, type, patientId) {
-      return client.request(type + "?patient=" + encodeURIComponent(patientId) + "&_count=20")
-        .then(function (bundle) {
-          return ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
-        })
-        .catch(function () { return []; });
+      var query = type + "?patient=" + encodeURIComponent(patientId);
+      if (type === "Observation") query += "&category=laboratory&_sort=-date&_count=100";
+      else query += "&_count=20";
+      return readPages(client, query, [], 0).catch(function () { return []; });
+    }
+
+    function readPages(client, url, collected, pageCount) {
+      if (!url || pageCount >= 5) return Promise.resolve(collected);
+      return client.request(url).then(function (bundle) {
+        var rows = ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
+        var all = collected.concat(rows);
+        var next = ((bundle && bundle.link) || []).filter(function (link) { return link.relation === "next"; })[0];
+        return next ? readPages(client, next.url, all, pageCount + 1) : all;
+      });
     }
 
     function showSummary(data) {
@@ -129,7 +149,136 @@
       fillList("allergies", data.allergies, function (item) { return codeText(item.code); });
       fillList("medications", data.medications, medicationName);
       fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); });
-      fillList("results", data.results, resultLine);
+      renderResultHistory(data.results);
+    }
+
+    function renderResultHistory(items) {
+      var container = document.getElementById("results");
+      container.textContent = "";
+      var labs = (items || []).filter(isLaboratoryObservation).sort(function (a, b) {
+        return resultDate(b).localeCompare(resultDate(a));
+      });
+      if (!labs.length) {
+        var empty = document.createElement("p");
+        empty.textContent = "No laboratory results were found in this patient record.";
+        container.appendChild(empty);
+        return;
+      }
+
+      var groups = {};
+      labs.forEach(function (item) {
+        var label = codeText(item.code) || "Unnamed test";
+        if (!groups[label]) groups[label] = [];
+        groups[label].push(item);
+      });
+
+      Object.keys(groups).sort().forEach(function (label) {
+        var history = groups[label];
+        var card = document.createElement("article");
+        card.className = "result-card";
+        var heading = document.createElement("h3");
+        heading.textContent = label;
+        card.appendChild(heading);
+
+        var latestLine = document.createElement("p");
+        latestLine.className = "result-current";
+        latestLine.textContent = resultValue(history[0]) + " · " + formatResultDate(history[0]);
+        card.appendChild(latestLine);
+        var latestMeta = document.createElement("p");
+        latestMeta.className = "muted";
+        latestMeta.textContent = "Reference range: " + referenceRange(history[0]) + " · Status: " + resultStatus(history[0]);
+        card.appendChild(latestMeta);
+
+        if (history.length > 1) {
+          var details = document.createElement("details");
+          var summaryLine = document.createElement("summary");
+          summaryLine.textContent = "View " + (history.length - 1) + " earlier result" + (history.length === 2 ? "" : "s");
+          details.appendChild(summaryLine);
+          details.appendChild(resultTable(history.slice(1)));
+          card.appendChild(details);
+        } else {
+          var noHistory = document.createElement("p");
+          noHistory.className = "muted";
+          noHistory.textContent = "No earlier result for this test was found.";
+          card.appendChild(noHistory);
+        }
+        container.appendChild(card);
+      });
+    }
+
+    function isLaboratoryObservation(item) {
+      return ((item.category || []).some(function (category) {
+        return (category.coding || []).some(function (coding) {
+          return coding.code === "laboratory";
+        });
+      }));
+    }
+
+    function resultTable(items) {
+      var table = document.createElement("table");
+      table.className = "history-table";
+      var head = document.createElement("thead");
+      var headRow = document.createElement("tr");
+      ["Date", "Result", "Reference range", "Status"].forEach(function (label) {
+        var th = document.createElement("th");
+        th.scope = "col";
+        th.textContent = label;
+        headRow.appendChild(th);
+      });
+      head.appendChild(headRow);
+      table.appendChild(head);
+      var body = document.createElement("tbody");
+      items.forEach(function (item) {
+        var row = document.createElement("tr");
+        [formatResultDate(item), resultValue(item), referenceRange(item), resultStatus(item)].forEach(function (value) {
+          var cell = document.createElement("td");
+          cell.textContent = value;
+          row.appendChild(cell);
+        });
+        body.appendChild(row);
+      });
+      table.appendChild(body);
+      return table;
+    }
+
+    function resultDate(item) {
+      return item.effectiveDateTime || (item.effectivePeriod && item.effectivePeriod.end)
+        || (item.effectivePeriod && item.effectivePeriod.start) || item.issued || "";
+    }
+
+    function formatResultDate(item) {
+      var value = resultDate(item);
+      if (!value) return "Date not recorded";
+      var date = new Date(value);
+      return isNaN(date.getTime()) ? value : date.toLocaleDateString();
+    }
+
+    function resultValue(item) {
+      var quantity = item.valueQuantity;
+      if (quantity && quantity.value != null) return quantity.value + (quantity.unit ? " " + quantity.unit : "");
+      if (item.valueString) return item.valueString;
+      if (item.valueCodeableConcept) return codeText(item.valueCodeableConcept);
+      if (item.valueBoolean != null) return item.valueBoolean ? "Yes" : "No";
+      if (item.valueInteger != null) return String(item.valueInteger);
+      return "Value not recorded";
+    }
+
+    function referenceRange(item) {
+      var range = (item.referenceRange || [])[0];
+      if (!range) return "Not provided";
+      if (range.text) return range.text;
+      var low = range.low && range.low.value != null ? range.low.value : "";
+      var high = range.high && range.high.value != null ? range.high.value : "";
+      var unit = (range.low && range.low.unit) || (range.high && range.high.unit) || "";
+      if (low !== "" && high !== "") return low + "–" + high + (unit ? " " + unit : "");
+      if (low !== "") return "≥ " + low + (unit ? " " + unit : "");
+      if (high !== "") return "≤ " + high + (unit ? " " + unit : "");
+      return "Not provided";
+    }
+
+    function resultStatus(item) {
+      var coding = (((item.interpretation || [])[0] || {}).coding || [])[0];
+      return (coding && (coding.display || coding.code)) || item.status || "Not stated";
     }
 
     function fillList(id, items, label) {
