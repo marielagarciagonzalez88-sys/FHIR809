@@ -27,52 +27,61 @@
     .result-card h3 { margin: 0 0 .4rem; }
     .result-current { font-size: 1.15rem; font-weight: 650; }
     .history-table { width: 100%; border-collapse: collapse; margin-top: .5rem; }
+    .chart-wrap { margin: .75rem 0 1rem; overflow-x: auto; }
+    .history-chart { display: block; width: 100%; min-width: 320px; height: auto; }
+    .chart-grid { stroke: #d5e5df; stroke-width: 1; }
+    .chart-line { fill: none; stroke: #087e75; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+    .chart-point { fill: #087e75; stroke: white; stroke-width: 2; }
+    .chart-label { fill: #506764; font: 12px system-ui, sans-serif; }
+    .language-toggle { float: right; }
     .history-table th, .history-table td { text-align: left; padding: .45rem; border-bottom: 1px solid var(--line); }
     .history-table th { font-size: .9rem; }
-    .result-note { background: var(--mint); border-left: 4px solid var(--teal); padding: .75rem; border-radius: .4rem; }\n    .intro { max-width: 42rem; font-size: 1.08rem; }
+    .result-note { background: var(--mint); border-left: 4px solid var(--teal); padding: .75rem; border-radius: .4rem; }
+    .intro { max-width: 42rem; font-size: 1.08rem; }
   </style>
 </head>
 <body>
   <main>
+    <button id="language-toggle" class="language-toggle" type="button">Español</button>
     <h1>LabZenvora</h1>
-    <p class="muted">Your results. Your health. Your clarity.</p>
+    <p class="muted" data-i18n="tagline">Your results. Your health. Your clarity.</p>
 
     <section id="signed-out">
-      <p class="intro">See your latest lab results and compare them with earlier results, all in one place. Sign in with the SMART test patient account to get started.</p>
+      <p class="intro" data-i18n="intro">See your latest lab results and compare them with earlier results, all in one place. Sign in with the SMART test patient account to get started.</p>
       <ul>
-        <li><a href="./launch.html">Sign in</a></li>
-        <li><a href="./health.html">Health check</a></li>
+        <li><a href="./launch.html" data-i18n="signIn">Sign in</a></li>
+        <li><a href="./health.html" data-i18n="healthCheck">Health check</a></li>
       </ul>
     </section>
 
     <section id="record" hidden>
-      <h2>Patient</h2>
+      <h2 data-i18n="patient">Patient</h2>
       <p id="identity"></p>
 
-      <h2>Problems</h2>
+      <h2 data-i18n="problems">Problems</h2>
       <ul id="problems"></ul>
-      <h2>Allergies</h2>
+      <h2 data-i18n="allergies">Allergies</h2>
       <ul id="allergies"></ul>
-      <h2>Medications</h2>
+      <h2 data-i18n="medications">Medications</h2>
       <ul id="medications"></ul>
-      <h2>Immunizations</h2>
+      <h2 data-i18n="immunizations">Immunizations</h2>
       <ul id="immunizations"></ul>
       <section aria-labelledby="results-heading">
-        <h2 id="results-heading">Your lab results and history</h2>
-        <p class="result-note">Each test shows its newest result first, with earlier results available to compare. Information is shown as recorded in the test system; ask your care team what it means.</p>
+        <h2 id="results-heading" data-i18n="resultsHeading">Your lab results and history</h2>
+        <p class="result-note" data-i18n="resultsNote">Each test shows its newest result first, with earlier results available to compare. Information is shown as recorded in the test system; ask your care team what it means.</p>
         <div id="results" aria-live="polite"></div>
       </section>
 
       <section>
-        <h2>SMART Health Link</h2>
-        <p class="muted">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
-        <p><button id="share" type="button">Create health link</button></p>
+        <h2 data-i18n="shareHeading">SMART Health Link</h2>
+        <p class="muted" data-i18n="shareNote">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
+        <p><button id="share" type="button" data-i18n="createLink">Create health link</button></p>
         <p id="share-status" class="muted"></p>
         <textarea id="share-link" hidden readonly></textarea>
         <p id="qr" aria-label="QR code for the SMART Health Link"></p>
       </section>
 
-      <p><a href="./" id="sign-out">Sign out</a></p>
+      <p><a href="./" id="sign-out" data-i18n="signOut">Sign out</a></p>
     </section>
 
     <p id="error" class="error" hidden></p>
@@ -81,6 +90,59 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
+    var language = localStorage.getItem("labzenvora-language") || "en";
+    var translations = {
+      en: {
+        tagline: "Your results. Your health. Your clarity.",
+        intro: "See your latest lab results and compare them with earlier results, all in one place. Sign in with the SMART test patient account to get started.",
+        signIn: "Sign in", healthCheck: "Health check", patient: "Patient", problems: "Problems",
+        allergies: "Allergies", medications: "Medications", immunizations: "Immunizations",
+        resultsHeading: "Your lab results and history",
+        resultsNote: "Each test shows its newest result first, with earlier results available to compare. Information is shown as recorded in the test system; ask your care team what it means.",
+        shareHeading: "SMART Health Link",
+        shareNote: "Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.",
+        createLink: "Create health link", signOut: "Sign out", noResults: "No laboratory results were found in this patient record.",
+        range: "Reference range", status: "Status", date: "Date", result: "Result",
+        earlierOne: "View 1 earlier result", earlierMany: "View {count} earlier results",
+        noEarlier: "No earlier result for this test was found.", notRecorded: "Date not recorded",
+        noValue: "Value not recorded", notProvided: "Not provided", notStated: "Not stated",
+        yes: "Yes", no: "No", graphLabel: "History graph for {test}", graphInsufficient: "A graph needs at least two numeric results."
+      },
+      es: {
+        tagline: "Tus resultados. Tu salud. Tu claridad.",
+        intro: "Consulta tus resultados de laboratorio más recientes y compáralos con los anteriores en un solo lugar. Inicia sesión con el paciente de prueba SMART para comenzar.",
+        signIn: "Iniciar sesión", healthCheck: "Estado del sistema", patient: "Paciente", problems: "Problemas de salud",
+        allergies: "Alergias", medications: "Medicamentos", immunizations: "Vacunas",
+        resultsHeading: "Tus resultados y su historial",
+        resultsNote: "Cada prueba muestra primero el resultado más reciente y permite compararlo con resultados anteriores. La información aparece tal como fue registrada; pregunta a tu equipo de salud qué significa.",
+        shareHeading: "Enlace SMART Health",
+        shareNote: "Crea un enlace SMART Health y guarda el resumen cifrado en el servidor de demostración SHL para que puedas escanearlo.",
+        createLink: "Crear enlace de salud", signOut: "Cerrar sesión", noResults: "No se encontraron resultados de laboratorio en este expediente.",
+        range: "Rango de referencia", status: "Estado", date: "Fecha", result: "Resultado",
+        earlierOne: "Ver 1 resultado anterior", earlierMany: "Ver {count} resultados anteriores",
+        noEarlier: "No se encontraron resultados anteriores para esta prueba.", notRecorded: "Fecha no registrada",
+        noValue: "Valor no registrado", notProvided: "No indicado", notStated: "No especificado",
+        yes: "Sí", no: "No", graphLabel: "Gráfica histórica de {test}", graphInsufficient: "Se necesitan al menos dos resultados numéricos para crear una gráfica."
+      }
+    };
+    function t(key) { return translations[language][key] || translations.en[key] || key; }
+    function applyLanguage() {
+      document.documentElement.lang = language;
+      document.title = language === "es" ? "LabZenvora | Resultados e historial" : "LabZenvora | Results and history";
+      document.querySelectorAll("[data-i18n]").forEach(function (node) {
+        node.textContent = t(node.getAttribute("data-i18n"));
+      });
+      var toggle = document.getElementById("language-toggle");
+      toggle.textContent = language === "en" ? "Español" : "English";
+      toggle.setAttribute("aria-label", language === "en" ? "Cambiar idioma a español" : "Change language to English");
+      if (summary) renderResultHistory(summary.results);
+    }
+    document.getElementById("language-toggle").addEventListener("click", function () {
+      language = language === "en" ? "es" : "en";
+      localStorage.setItem("labzenvora-language", language);
+      applyLanguage();
+    });
+    applyLanguage();
 
     FHIR.oauth2.ready()
       .then(loadSummary)
@@ -167,7 +229,7 @@
       });
       if (!labs.length) {
         var empty = document.createElement("p");
-        empty.textContent = "No laboratory results were found in this patient record.";
+        empty.textContent = t("noResults");
         container.appendChild(empty);
         return;
       }
@@ -193,24 +255,89 @@
         card.appendChild(latestLine);
         var latestMeta = document.createElement("p");
         latestMeta.className = "muted";
-        latestMeta.textContent = "Reference range: " + referenceRange(history[0]) + " · Status: " + resultStatus(history[0]);
+        latestMeta.textContent = t("range") + ": " + referenceRange(history[0]) + " · " + t("status") + ": " + resultStatus(history[0]);
         card.appendChild(latestMeta);
 
         if (history.length > 1) {
+          card.appendChild(drawHistoryChart(label, history));
           var details = document.createElement("details");
           var summaryLine = document.createElement("summary");
-          summaryLine.textContent = "View " + (history.length - 1) + " earlier result" + (history.length === 2 ? "" : "s");
+          summaryLine.textContent = history.length === 2 ? t("earlierOne") : t("earlierMany").replace("{count}", history.length - 1);
           details.appendChild(summaryLine);
           details.appendChild(resultTable(history.slice(1)));
           card.appendChild(details);
         } else {
           var noHistory = document.createElement("p");
           noHistory.className = "muted";
-          noHistory.textContent = "No earlier result for this test was found.";
+          noHistory.textContent = t("noEarlier");
           card.appendChild(noHistory);
         }
         container.appendChild(card);
       });
+    }
+
+    function drawHistoryChart(label, items) {
+      var points = items.map(function (item) {
+        var quantity = item.valueQuantity;
+        return quantity && typeof quantity.value === "number" ? { item: item, value: quantity.value } : null;
+      }).filter(Boolean).reverse();
+      var wrap = document.createElement("div");
+      wrap.className = "chart-wrap";
+      if (points.length < 2) {
+        var note = document.createElement("p");
+        note.className = "muted";
+        note.textContent = t("graphInsufficient");
+        wrap.appendChild(note);
+        return wrap;
+      }
+      var width = 640, height = 230, left = 52, right = 18, top = 18, bottom = 42;
+      var min = Math.min.apply(null, points.map(function (p) { return p.value; }));
+      var max = Math.max.apply(null, points.map(function (p) { return p.value; }));
+      var spread = max - min || Math.max(Math.abs(max) * .1, 1);
+      min -= spread * .12; max += spread * .12;
+      var x = function (i) { return left + i * (width - left - right) / (points.length - 1); };
+      var y = function (value) { return top + (max - value) * (height - top - bottom) / (max - min); };
+      var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+      svg.setAttribute("role", "img");
+      svg.setAttribute("aria-label", t("graphLabel").replace("{test}", label));
+      svg.classList.add("history-chart");
+      var title = document.createElementNS(svg.namespaceURI, "title");
+      title.textContent = t("graphLabel").replace("{test}", label);
+      svg.appendChild(title);
+      [0, .5, 1].forEach(function (fraction) {
+        var gy = top + fraction * (height - top - bottom);
+        var grid = document.createElementNS(svg.namespaceURI, "line");
+        grid.setAttribute("x1", left); grid.setAttribute("x2", width - right);
+        grid.setAttribute("y1", gy); grid.setAttribute("y2", gy); grid.classList.add("chart-grid");
+        svg.appendChild(grid);
+        var tick = document.createElementNS(svg.namespaceURI, "text");
+        tick.setAttribute("x", left - 8); tick.setAttribute("y", gy + 4);
+        tick.setAttribute("text-anchor", "end"); tick.classList.add("chart-label");
+        tick.textContent = (max - fraction * (max - min)).toPrecision(3);
+        svg.appendChild(tick);
+      });
+      var path = document.createElementNS(svg.namespaceURI, "polyline");
+      path.setAttribute("points", points.map(function (p, i) { return x(i) + "," + y(p.value); }).join(" "));
+      path.classList.add("chart-line"); svg.appendChild(path);
+      points.forEach(function (p, i) {
+        var circle = document.createElementNS(svg.namespaceURI, "circle");
+        circle.setAttribute("cx", x(i)); circle.setAttribute("cy", y(p.value)); circle.setAttribute("r", 5);
+        circle.classList.add("chart-point");
+        var tip = document.createElementNS(svg.namespaceURI, "title");
+        tip.textContent = formatResultDate(p.item) + ": " + resultValue(p.item);
+        circle.appendChild(tip); svg.appendChild(circle);
+      });
+      [0, points.length - 1].forEach(function (i) {
+        var dateLabel = document.createElementNS(svg.namespaceURI, "text");
+        dateLabel.setAttribute("x", x(i)); dateLabel.setAttribute("y", height - 12);
+        dateLabel.setAttribute("text-anchor", i === 0 ? "start" : "end");
+        dateLabel.classList.add("chart-label");
+        dateLabel.textContent = formatResultDate(points[i].item);
+        svg.appendChild(dateLabel);
+      });
+      wrap.appendChild(svg);
+      return wrap;
     }
 
     function isLaboratoryObservation(item) {
@@ -226,7 +353,7 @@
       table.className = "history-table";
       var head = document.createElement("thead");
       var headRow = document.createElement("tr");
-      ["Date", "Result", "Reference range", "Status"].forEach(function (label) {
+      [t("date"), t("result"), t("range"), t("status")].forEach(function (label) {
         var th = document.createElement("th");
         th.scope = "col";
         th.textContent = label;
@@ -255,9 +382,9 @@
 
     function formatResultDate(item) {
       var value = resultDate(item);
-      if (!value) return "Date not recorded";
+      if (!value) return t("notRecorded");
       var date = new Date(value);
-      return isNaN(date.getTime()) ? value : date.toLocaleDateString();
+      return isNaN(date.getTime()) ? value : date.toLocaleDateString(language === "es" ? "es" : "en-US");
     }
 
     function resultValue(item) {
@@ -265,14 +392,14 @@
       if (quantity && quantity.value != null) return quantity.value + (quantity.unit ? " " + quantity.unit : "");
       if (item.valueString) return item.valueString;
       if (item.valueCodeableConcept) return codeText(item.valueCodeableConcept);
-      if (item.valueBoolean != null) return item.valueBoolean ? "Yes" : "No";
+      if (item.valueBoolean != null) return item.valueBoolean ? t("yes") : t("no");
       if (item.valueInteger != null) return String(item.valueInteger);
-      return "Value not recorded";
+      return t("noValue");
     }
 
     function referenceRange(item) {
       var range = (item.referenceRange || [])[0];
-      if (!range) return "Not provided";
+      if (!range) return t("notProvided");
       if (range.text) return range.text;
       var low = range.low && range.low.value != null ? range.low.value : "";
       var high = range.high && range.high.value != null ? range.high.value : "";
@@ -280,12 +407,12 @@
       if (low !== "" && high !== "") return low + "–" + high + (unit ? " " + unit : "");
       if (low !== "") return "≥ " + low + (unit ? " " + unit : "");
       if (high !== "") return "≤ " + high + (unit ? " " + unit : "");
-      return "Not provided";
+      return t("notProvided");
     }
 
     function resultStatus(item) {
       var coding = (((item.interpretation || [])[0] || {}).coding || [])[0];
-      return (coding && (coding.display || coding.code)) || item.status || "Not stated";
+      return (coding && (coding.display || coding.code)) || item.status || t("notStated");
     }
 
     function fillList(id, items, label) {
