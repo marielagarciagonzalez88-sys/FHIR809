@@ -7,81 +7,148 @@
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
-    :root { color-scheme: light; --ink: #183b3a; --teal: #087e75; --mint: #e9f5f1; --paper: #ffffff; --line: #d5e5df; }
-    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 52rem; line-height: 1.55; padding: 0 1rem; color: var(--ink); background: #f3f8f6; }
-    main { background: var(--paper); padding: clamp(1.25rem, 4vw, 2.5rem); border-radius: 1rem; box-shadow: 0 8px 30px #183b3a12; }
-    h1, h2 { color: var(--ink); }
-    h1 { margin-bottom: .2rem; font-size: clamp(2rem, 5vw, 2.7rem); }
-    a { color: var(--teal); font-weight: 600; }
-    button { color: white; background: var(--teal); border: 0; border-radius: .5rem; padding: .65rem 1rem; cursor: pointer; }
-    button:hover { background: #06665f; }
-    section { margin-top: 1.5rem; }
-    h2 { font-size: 1.1rem; margin-bottom: 0.3rem; }
-    ul { margin: 0.2rem 0 0; padding-left: 1.2rem; }
-    button, textarea { font: inherit; }
-    textarea { width: 100%; min-height: 6rem; }
-    .error { color: #8a1f1f; }
-    .muted { color: #506764; }
-    #qr { display: none; margin-top: 0.75rem; }
-    .result-card { border: 1px solid var(--line); border-radius: .6rem; padding: 1rem; margin: 1rem 0; background: #fcfefd; }
-    .result-card h3 { margin: 0 0 .4rem; }
-    .result-current { font-size: 1.15rem; font-weight: 650; }
-    .history-table { width: 100%; border-collapse: collapse; margin-top: .5rem; }
-    .chart-wrap { margin: .75rem 0 1rem; overflow-x: auto; }
-    .history-chart { display: block; width: 100%; min-width: 320px; height: auto; }
-    .chart-grid { stroke: #d5e5df; stroke-width: 1; }
-    .chart-line { fill: none; stroke: #087e75; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-    .chart-point { fill: #087e75; stroke: white; stroke-width: 2; }
-    .chart-label { fill: #506764; font: 12px system-ui, sans-serif; }
-    .language-toggle { float: right; }
-    .history-table th, .history-table td { text-align: left; padding: .45rem; border-bottom: 1px solid var(--line); }
-    .history-table th { font-size: .9rem; }
-    .result-note { background: var(--mint); border-left: 4px solid var(--teal); padding: .75rem; border-radius: .4rem; }
-    .intro { max-width: 42rem; font-size: 1.08rem; }
+    :root { color-scheme: light; --ink:#183b3a; --teal:#087e75; --teal-dark:#06665f; --mint:#e9f5f1; --paper:#fff; --line:#d5e5df; --muted:#58706c; --page:#f3f8f6; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--ink); background:var(--page); font:16px/1.55 system-ui,sans-serif; }
+    .app-shell { max-width:1120px; margin:0 auto; padding:1.5rem clamp(1rem,4vw,2.5rem) 3rem; }
+    .topbar { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.4rem 0 1.5rem; }
+    .brand { display:flex; align-items:center; gap:.75rem; font-weight:750; font-size:1.15rem; letter-spacing:-.02em; }
+    .brand-mark { display:grid; place-items:center; width:2.5rem; height:2.5rem; color:#fff; background:var(--teal); border-radius:.8rem; font-size:1.25rem; }
+    h1,h2,h3,p { margin-top:0; }
+    h1 { margin-bottom:.25rem; font-size:clamp(2rem,5vw,3rem); line-height:1.12; letter-spacing:-.04em; }
+    h2 { margin-bottom:.3rem; font-size:1.28rem; letter-spacing:-.02em; }
+    h3 { font-size:1.05rem; }
+    .muted,.eyebrow { color:var(--muted); }
+    .eyebrow { margin-bottom:.45rem; font-size:.76rem; font-weight:750; letter-spacing:.12em; text-transform:uppercase; }
+    .tagline { margin:0; color:var(--muted); }
+    button { font:inherit; color:#fff; background:var(--teal); border:0; border-radius:.65rem; padding:.7rem 1rem; font-weight:650; cursor:pointer; }
+    button:hover { background:var(--teal-dark); }
+    button:focus-visible,a:focus-visible,summary:focus-visible { outline:3px solid #79cfc0; outline-offset:3px; }
+    .language-toggle { color:var(--teal); background:#fff; border:1px solid var(--line); padding:.55rem .85rem; }
+    .language-toggle:hover { color:#fff; }
+    a { color:var(--teal); font-weight:650; }
+    #signed-out { margin:1rem 0 2rem; padding:clamp(1.5rem,5vw,3.5rem); background:linear-gradient(125deg,#e6f4ef,#f9fcfa 70%); border:1px solid var(--line); border-radius:1.25rem; }
+    #signed-out .intro { max-width:42rem; font-size:1.12rem; color:var(--muted); }
+    .button-link { display:inline-block; text-decoration:none; color:white; background:var(--teal); border-radius:.65rem; padding:.75rem 1.15rem; font-weight:700; }
+    .button-link:hover { background:var(--teal-dark); }
+    .welcome-row { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,.7fr); align-items:center; gap:1.25rem; margin:.5rem 0 1.5rem; }
+    .welcome-copy { padding:.75rem 0; }
+    .welcome-subtitle { margin:0; color:var(--muted); }
+    .patient-card,.surface,.record-card { background:var(--paper); border:1px solid var(--line); border-radius:1rem; box-shadow:0 5px 18px #183b3a08; }
+    .patient-card { padding:1.1rem 1.25rem; }
+    .patient-card .eyebrow { margin-bottom:.25rem; }
+    #identity { margin:0; font-weight:600; }
+    .surface { padding:clamp(1rem,3vw,1.75rem); margin:1.25rem 0; }
+    .section-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; margin-bottom:1rem; }
+    .section-heading p { max-width:48rem; margin:.35rem 0 0; color:var(--muted); }
+    .result-note { margin:1rem 0 1.25rem; padding:.85rem 1rem; color:#315d56; background:var(--mint); border-radius:.75rem; }
+    .result-card { border:1px solid var(--line); border-radius:.85rem; padding:1rem 1.15rem; margin:1rem 0; background:#fcfefd; }
+    .result-card h3 { margin:0 0 .35rem; }
+    .result-current { margin-bottom:.2rem; font-size:1.2rem; font-weight:700; }
+    .result-card .muted { margin-bottom:.5rem; }
+    .chart-wrap { margin:.75rem 0 1rem; overflow-x:auto; }
+    .history-chart { display:block; width:100%; min-width:320px; height:auto; }
+    .chart-grid { stroke:#d5e5df; stroke-width:1; }
+    .chart-line { fill:none; stroke:#087e75; stroke-width:3; stroke-linecap:round; stroke-linejoin:round; }
+    .chart-point { fill:#087e75; stroke:white; stroke-width:2; }
+    .chart-label { fill:#506764; font:12px system-ui,sans-serif; }
+    details { margin-top:.6rem; }
+    summary { color:var(--teal); font-weight:650; cursor:pointer; }
+    .history-table { width:100%; border-collapse:collapse; margin-top:.65rem; }
+    .history-table th,.history-table td { text-align:left; padding:.55rem .45rem; border-bottom:1px solid var(--line); }
+    .history-table th { color:var(--muted); font-size:.85rem; }
+    .record-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
+    .record-card { padding:1.2rem; }
+    .record-card ul { margin:.65rem 0 0; padding-left:1.15rem; }
+    .record-card li { padding:.18rem 0; }
+    .share-panel { background:#eef7f4; }
+    .share-actions { display:flex; align-items:center; gap:1rem; flex-wrap:wrap; }
+    textarea { width:100%; min-height:6rem; margin-top:.75rem; font:inherit; }
+    #qr { display:none; margin-top:.75rem; }
+    .footer-actions { display:flex; justify-content:flex-end; padding:.5rem 0; }
+    .error { color:#8a1f1f; }
+    @media (max-width:700px) {
+      .app-shell { padding-top:.75rem; }
+      .welcome-row,.record-grid { grid-template-columns:1fr; }
+      .section-heading { display:block; }
+      .history-table { font-size:.88rem; }
+      .history-table th,.history-table td { padding:.45rem .25rem; }
+    }
   </style>
 </head>
 <body>
-  <main>
-    <button id="language-toggle" class="language-toggle" type="button">Español</button>
-    <h1>LabZenvora</h1>
-    <p class="muted" data-i18n="tagline">Your results. Your health. Your clarity.</p>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">+</span><span>LabZenvora</span></div>
+      <button id="language-toggle" class="language-toggle" type="button">Español</button>
+    </header>
 
     <section id="signed-out">
+      <p class="eyebrow" data-i18n="tagline">Your results. Your health. Your clarity.</p>
+      <h1 data-i18n="landingHeading">A clearer view of your lab results.</h1>
       <p class="intro" data-i18n="intro">See your latest lab results and compare them with earlier results, all in one place. Sign in with the SMART test patient account to get started.</p>
-      <ul>
-        <li><a href="./launch.html" data-i18n="signIn">Sign in</a></li>
-        <li><a href="./health.html" data-i18n="healthCheck">Health check</a></li>
-      </ul>
+      <a class="button-link" href="./launch.html" data-i18n="signIn">Sign in</a>
     </section>
 
     <section id="record" hidden>
-      <h2 data-i18n="patient">Patient</h2>
-      <p id="identity"></p>
+      <div class="welcome-row">
+        <div class="welcome-copy">
+          <p class="eyebrow" data-i18n="overviewLabel">PATIENT OVERVIEW</p>
+          <h1 data-i18n="welcomeHeading">Your health overview</h1>
+          <p class="welcome-subtitle" data-i18n="welcomeNote">Your recent lab results, with history you can compare.</p>
+        </div>
+        <div class="patient-card">
+          <p class="eyebrow" data-i18n="patient">Patient</p>
+          <p id="identity"></p>
+        </div>
+      </div>
 
-      <h2 data-i18n="problems">Problems</h2>
-      <ul id="problems"></ul>
-      <h2 data-i18n="allergies">Allergies</h2>
-      <ul id="allergies"></ul>
-      <h2 data-i18n="medications">Medications</h2>
-      <ul id="medications"></ul>
-      <h2 data-i18n="immunizations">Immunizations</h2>
-      <ul id="immunizations"></ul>
-      <section aria-labelledby="results-heading">
-        <h2 id="results-heading" data-i18n="resultsHeading">Your lab results and history</h2>
-        <p class="result-note" data-i18n="resultsNote">Each test shows its newest result first, with earlier results available to compare. Information is shown as recorded in the test system; ask your care team what it means.</p>
+      <section class="surface" aria-labelledby="results-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" data-i18n="resultsEyebrow">YOUR HEALTH AT A GLANCE</p>
+            <h2 id="results-heading" data-i18n="resultsHeading">Your lab results and history</h2>
+            <p data-i18n="resultsNote">Each test shows its newest result first, with earlier results available to compare. Information is shown as recorded in the test system; ask your care team what it means.</p>
+          </div>
+        </div>
         <div id="results" aria-live="polite"></div>
       </section>
 
-      <section>
-        <h2 data-i18n="shareHeading">SMART Health Link</h2>
-        <p class="muted" data-i18n="shareNote">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
-        <p><button id="share" type="button" data-i18n="createLink">Create health link</button></p>
-        <p id="share-status" class="muted"></p>
+      <section class="record-grid" aria-label="Other health information">
+        <article class="record-card">
+          <h2 data-i18n="problems">Problems</h2>
+          <ul id="problems"></ul>
+        </article>
+        <article class="record-card">
+          <h2 data-i18n="allergies">Allergies</h2>
+          <ul id="allergies"></ul>
+        </article>
+        <article class="record-card">
+          <h2 data-i18n="medications">Medications</h2>
+          <ul id="medications"></ul>
+        </article>
+        <article class="record-card">
+          <h2 data-i18n="immunizations">Immunizations</h2>
+          <ul id="immunizations"></ul>
+        </article>
+      </section>
+
+      <section class="surface share-panel">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow" data-i18n="shareEyebrow">SHARE YOUR SUMMARY</p>
+            <h2 data-i18n="shareHeading">SMART Health Link</h2>
+            <p data-i18n="shareNote">Creates a SMART Health Link and hosts the encrypted summary on the public SHL demo server so you can scan right away.</p>
+          </div>
+        </div>
+        <div class="share-actions">
+          <button id="share" type="button" data-i18n="createLink">Create health link</button>
+          <p id="share-status" class="muted"></p>
+        </div>
         <textarea id="share-link" hidden readonly></textarea>
         <p id="qr" aria-label="QR code for the SMART Health Link"></p>
       </section>
-
-      <p><a href="./" id="sign-out" data-i18n="signOut">Sign out</a></p>
+      <div class="footer-actions"><a href="./" id="sign-out" data-i18n="signOut">Sign out</a></div>
     </section>
 
     <p id="error" class="error" hidden></p>
@@ -93,7 +160,7 @@
     var language = localStorage.getItem("labzenvora-language") || "en";
     var translations = {
       en: {
-        tagline: "Your results. Your health. Your clarity.",
+        tagline: "Your results. Your health. Your clarity.", landingHeading: "A clearer view of your lab results.", overviewLabel: "PATIENT OVERVIEW", welcomeHeading: "Your health overview", welcomeNote: "Your recent lab results, with history you can compare.", resultsEyebrow: "YOUR HEALTH AT A GLANCE", shareEyebrow: "SHARE YOUR SUMMARY",
         intro: "See your latest lab results and compare them with earlier results, all in one place. Sign in with the SMART test patient account to get started.",
         signIn: "Sign in", healthCheck: "Health check", patient: "Patient", problems: "Problems",
         allergies: "Allergies", medications: "Medications", immunizations: "Immunizations",
@@ -109,7 +176,7 @@
         yes: "Yes", no: "No", graphLabel: "History graph for {test}", graphInsufficient: "A graph needs at least two numeric results."
       },
       es: {
-        tagline: "Tus resultados. Tu salud. Tu claridad.",
+        tagline: "Tus resultados. Tu salud. Tu claridad.", landingHeading: "Entiende mejor tus resultados de laboratorio.", overviewLabel: "RESUMEN DEL PACIENTE", welcomeHeading: "Tu resumen de salud", welcomeNote: "Tus resultados recientes y el historial para compararlos.", resultsEyebrow: "TU SALUD DE UN VISTAZO", shareEyebrow: "COMPARTE TU RESUMEN",
         intro: "Consulta tus resultados de laboratorio más recientes y compáralos con los anteriores en un solo lugar. Inicia sesión con el paciente de prueba SMART para comenzar.",
         signIn: "Iniciar sesión", healthCheck: "Estado del sistema", patient: "Paciente", problems: "Problemas de salud",
         allergies: "Alergias", medications: "Medicamentos", immunizations: "Vacunas",
