@@ -8,8 +8,8 @@
 </head>
 <body>
   <main>
-    <h1>Starting patient sign-in…</h1>
-    <p>You are leaving this page for the SMART sandbox. Sign in there as the patient, then the sandbox sends you back here.</p>
+    <h1>Sign in to LabZenvora</h1>
+    <p>You will sign in to the SMART test server. When you return, LabZenvora will show your laboratory results and any earlier results available in your record.</p>
     <p id="error"></p>
   </main>
   <script>
@@ -34,7 +34,7 @@
     FHIR.oauth2.authorize({
       // Public client. The sandbox does not require a registered secret.
       clientId: "my_web_app",
-      // launch/patient asks the sandbox to pick the patient during sign-in.
+      // Observation.read lets the results page read lab results and their available history.
       scope: "launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read",
       // Must be this app's index.html. fhir-client turns the relative URL
       // into the full GitHub Pages URL before sending it.
