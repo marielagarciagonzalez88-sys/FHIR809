@@ -272,7 +272,7 @@
     function interpretation(item) {
       const coding = item.interpretation?.[0]?.coding?.[0];
       const known = Object.hasOwn(flags,coding?.code) ? flags[coding.code] : null;
-      return known ? [known[0],tr(known[1],known[2])] : [3,codeText(item.interpretation?.[0]) || tr("Unspecified","Sin indicar")];
+      return known ? [known[0],tr(known[1],known[2])] : [3,codeText(item.interpretation?.[0]) || tr("Interpretation unavailable","Interpretación no disponible")];
     }
     function resultStatus(item) {
       const names = {final:"Final",preliminary:"Preliminar",amended:"Modificado",corrected:"Corregido",registered:"Registrado",unknown:"Desconocido"};
@@ -440,7 +440,7 @@
           const row=action(section,"",()=>navigate(page,g),"lab");
           const name=make(row,"span",(stars.has(g.key)?"★ ":"")+label(g));
           make(name,"small",formatResultDate(item)+(page===2?" · "+g.items.length+" "+tr("results","resultados"):""));
-          make(row,"strong",resultValue(item));
+          make(row,"strong",summaryValue(item));
           const [kind,text]=interpretation(item);
           make(row,"span",text,"badge kind"+kind);
           make(row,"span","›");
@@ -466,10 +466,11 @@
       action(bar,tr("Print / Save PDF","Imprimir / Guardar PDF"),()=>window.print());
       make(box,"p",categories()[g.panel],"eyebrow");
       make(box,"p",g.raw,"muted");
-      make(box,"p",tr("Latest","Último")+" · "+formatResultDate(items[0])+" · "+resultValue(items[0])+" · "+interpretation(items[0])[1],"result-current");
+      make(box,"p",tr("Latest","Último")+" · "+formatResultDate(items[0])+" · "+summaryValue(items[0])+" · "+interpretation(items[0])[1],"result-current");
       if (g.info) make(box,"p",tr(g.info[4],g.info[5]));
       make(box,"p",tr("Reference ranges vary by lab. Ask your care team what your results mean.","Los intervalos varían según el laboratorio. Consulta a tu equipo médico sobre tus resultados."),"result-note");
       make(box,"h2",tr("Full history","Historial completo"));
+      if (summaryValue(items[0])!==resultValue(items[0])) make(box,"p",tr("≈ means rounded. The tables show the original values.","≈ indica redondeo. Las tablas muestran los valores originales."),"muted");
       if (items.length>1) {
         const fields=make(box,"div",null,"fields");
         const opts=items.map(v=>formatResultDate(v)+" · "+resultValue(v));
@@ -706,6 +707,21 @@
       if (!value) return t("notRecorded");
       var date = new Date(value.slice(0,10)+"T12:00:00");
       return isNaN(date.getTime()) ? value : date.toLocaleDateString(language === "es" ? "es" : "en-US");
+    }
+
+    // Round previews only. Keep limits and values near range boundaries exact.
+    const previewFormat = new Intl.NumberFormat("en-US",{maximumFractionDigits:2,useGrouping:false});
+    function summaryValue(item) {
+      const q=item.valueQuantity;
+      if (!q || q.comparator || !Number.isFinite(q.value) || Math.abs(q.value)<0.1) return resultValue(item);
+      const rounded=Number(previewFormat.format(q.value));
+      if (rounded===q.value) return resultValue(item);
+      for (const range of item.referenceRange || []) {
+        for (const limit of [range.low?.value,range.high?.value]) {
+          if (Number.isFinite(limit) && Math.sign(q.value-limit)!==Math.sign(rounded-limit)) return resultValue(item);
+        }
+      }
+      return "≈ "+resultValue({...item,valueQuantity:{...q,value:rounded}});
     }
 
     function resultValue(item) {
