@@ -74,6 +74,48 @@
       .history-table { font-size:.88rem; }
       .history-table th,.history-table td { padding:.45rem .25rem; }
     }
+    [hidden]{display:none!important}
+    body{background:#f5f8fa;font-family:Inter,system-ui,sans-serif}
+    #record{display:grid;grid-template-columns:185px minmax(0,1fr);gap:2rem;overflow-wrap:anywhere}
+    nav{position:sticky;top:1rem;align-self:start;display:grid;gap:.4rem}
+    .quiet,.lab{background:transparent;color:var(--teal-dark)}
+    nav button{text-align:left}
+    .quiet:hover,.lab:hover,[aria-current],[aria-pressed=true]{background:var(--mint)}
+    [aria-current],[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--teal)}
+    .bar,.fields{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem;justify-content:space-between;margin:.85rem 0}
+    .fields{align-items:end}
+    label{flex:1;min-width:135px;color:var(--muted);font-size:.88rem;font-weight:600}
+    input,select{display:block;width:100%;min-width:0;border:1px solid #aac4be;border-radius:10px;background:white;color:var(--ink);font:1rem system-ui;padding:.72rem}
+    .counts{display:grid;grid-template-columns:repeat(4,1fr);gap:.7rem;margin-bottom:1.4rem}
+    .counts div,.badge{background:#edf2f6;padding:.85rem;border-radius:14px;font-size:.9rem}
+    .counts strong{display:block;font-size:1.9rem;line-height:1.15}
+    .counts div:first-child{background:#075f59;color:white}
+    .counts div:nth-child(2),.kind1{background:#def6eb;color:#165e4a}
+    .counts div:nth-child(3),.kind2{background:#fff0d9;color:#874009}
+    .lab{display:grid;width:100%;grid-template-columns:2fr 1.2fr 1fr auto;text-align:left;gap:.6rem;align-items:center;border-radius:0;border-top:1px solid var(--line);padding:1rem .25rem;color:var(--ink)}
+    .lab small{display:block;font-weight:400;color:var(--muted)}
+    .badge{justify-self:start;padding:.25rem .65rem}
+    .scroll{overflow:auto;margin:1rem 0}
+    .history-table{min-width:520px;overflow-wrap:normal}
+    #warning{background:#fff0d9;padding:1rem}
+    #heading:focus{outline:none}
+    @media(max-width:760px){
+      #record{display:block;padding-bottom:6rem}
+      nav{position:fixed;inset:auto 0 0;background:white;border-top:1px solid var(--line);grid-template-columns:repeat(5,1fr);gap:0;z-index:3;padding:.45rem 0 calc(.45rem + env(safe-area-inset-bottom))}
+      nav button{text-align:center;font-size:clamp(.72rem,3vw,.93rem);padding:.6rem .05rem;min-height:48px}
+      .counts{grid-template-columns:1fr 1fr}
+      .lab{grid-template-columns:1fr 1fr auto}
+      .lab span:first-child{grid-column:1/-1}
+      .quiet:not(nav button){padding:.5rem}
+      .bar{gap:.15rem}
+    }
+    @media print{
+      nav,button,.fields,.fields+.scroll,.footer-actions,#language-toggle{display:none!important}
+      #record{display:block}
+      .scroll,.chart-wrap{overflow:visible}
+      .surface{padding:0;border:none}
+      tr,svg{break-inside:avoid}
+    }
   </style>
 </head>
 <body>
@@ -91,30 +133,13 @@
     </section>
 
     <section id="record" hidden>
-      <div class="welcome-row">
-        <div class="welcome-copy">
-          <p class="eyebrow" data-i18n="overviewLabel">PATIENT OVERVIEW</p>
-          <h1 data-i18n="welcomeHeading">Your health overview</h1>
-          <p class="welcome-subtitle" data-i18n="welcomeNote">Your recent lab results, with history you can compare.</p>
-        </div>
-        <div class="patient-card">
-          <p class="eyebrow" data-i18n="patient">Patient</p>
-          <p id="identity"></p>
-        </div>
-      </div>
-
-      <section class="surface" aria-labelledby="results-heading">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow" data-i18n="resultsEyebrow">YOUR HEALTH AT A GLANCE</p>
-            <h2 id="results-heading" data-i18n="resultsHeading">Your lab results and history</h2>
-            <p data-i18n="resultsNote">Each test shows its newest result first, with earlier results available to compare. Information is shown as recorded in the test system; ask your care team what it means.</p>
-          </div>
-        </div>
-        <div id="results" aria-live="polite"></div>
-      </section>
-
-      <section class="record-grid" aria-label="Other health information">
+      <nav id="menu"></nav>
+      <div>
+        <p id="identity" class="muted"></p>
+        <h1 id="heading" tabindex="-1"></h1>
+        <p id="warning" role="alert" hidden></p>
+        <section id="results" class="surface"></section>
+        <section id="health" class="record-grid" hidden>
         <article class="record-card">
           <h2 data-i18n="problems">Problems</h2>
           <ul id="problems"></ul>
@@ -133,7 +158,8 @@
         </article>
       </section>
 
-      <section class="surface share-panel">
+      <section id="profile" class="surface share-panel" hidden>
+        <p id="privacy"></p>
         <div class="section-heading">
           <div>
             <p class="eyebrow" data-i18n="shareEyebrow">SHARE YOUR SUMMARY</p>
@@ -149,6 +175,7 @@
         <p id="qr" aria-label="QR code for the SMART Health Link"></p>
       </section>
       <div class="footer-actions"><a href="./" id="sign-out" data-i18n="signOut">Sign out</a></div>
+      </div>
     </section>
 
     <p id="error" class="error" hidden></p>
@@ -157,6 +184,7 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
+    let activeClient;
     var language = localStorage.getItem("labzenvora-language") || "en";
     var translations = {
       en: {
@@ -192,6 +220,235 @@
         yes: "Sí", no: "No", graphLabel: "Gráfica histórica de {test}", graphInsufficient: "Se necesitan al menos dos resultados numéricos para crear una gráfica."
       }
     };
+    const $ = id => document.getElementById(id);
+    const tr = (en, es) => language === "es" ? es : en;
+    const titles = () => [tr("Home","Inicio"),tr("My results","Resultados"),tr("Trends","Tendencias"),tr("Health summary","Salud"),tr("Profile","Perfil")];
+    const categories = () => [tr("Other","Otros"),tr("Blood count","Hemograma"),tr("Metabolic","Metabolismo"),tr("Lipids","Lípidos"),"Diabetes",tr("Kidney","Riñón"),tr("Liver","Hígado"),tr("Thyroid","Tiroides"),tr("Urine","Orina")];
+    // Common LOINC observations. Preserve the source description in the detail view.
+    const catalog = [
+      ["718-7",1,"Hemoglobin","Hemoglobina","A protein that carries oxygen in red blood cells.","Proteína que transporta oxígeno en los glóbulos rojos."],
+      ["6690-2",1,"White blood cells","Glóbulos blancos","These cells help fight infections.","Estas células ayudan a combatir infecciones."],
+      ["777-3",1,"Platelets","Plaquetas","Platelets help blood clot.","Las plaquetas ayudan a coagular la sangre."],
+      ["2345-7",2,"Glucose","Glucosa","Measures sugar in the blood. Meals can affect the result.","Mide el azúcar en la sangre. Las comidas pueden afectar el resultado."],
+      ["2951-2",2,"Sodium","Sodio","A mineral that helps regulate fluid balance.","Mineral que ayuda a regular el equilibrio de líquidos."],
+      ["2093-3",3,"Total cholesterol","Colesterol total","Measures cholesterol carried in your blood.","Mide el colesterol que circula en la sangre."],
+      ["2085-9",3,"HDL cholesterol","Colesterol HDL","HDL helps carry cholesterol to the liver.","El HDL ayuda a transportar colesterol al hígado."],
+      ["2571-8",3,"Triglycerides","Triglicéridos","A type of fat in the blood.","Un tipo de grasa en la sangre."],
+      ["4548-4",4,"Hemoglobin A1c","Hemoglobina A1c","Reflects average blood sugar over about three months.","Refleja el promedio de azúcar en la sangre durante unos tres meses."],
+      ["2160-0",5,"Creatinine","Creatinina","A waste product filtered by the kidneys.","Producto de desecho que filtran los riñones."],
+      ["1742-6",6,"ALT","ALT","An enzyme found mainly in the liver.","Enzima que se encuentra principalmente en el hígado."],
+      ["3016-3",7,"TSH","TSH","A hormone that signals the thyroid to make hormones.","Hormona que estimula la producción de hormonas tiroideas."],
+      ["5803-2",8,"Urine pH","pH de la orina","Measures how acidic or alkaline urine is.","Mide la acidez o alcalinidad de la orina."]
+    ];
+    const flags = {
+      N:[1,"Normal","Normal"], H:[2,"High","Alto"], L:[2,"Low","Bajo"], A:[2,"Abnormal","Anormal"],
+      HH:[2,"Critical high","Alto crítico"],LL:[2,"Critical low","Bajo crítico"],AA:[2,"Critical abnormal","Anormal crítico"],
+      POS:[3,"Positive","Positivo"],NEG:[3,"Negative","Negativo"]
+    };
+    function interpretation(item) {
+      const coding = item.interpretation?.[0]?.coding?.[0];
+      const known = Object.hasOwn(flags,coding?.code) ? flags[coding.code] : null;
+      return known ? [known[0],tr(known[1],known[2])] : [3,codeText(item.interpretation?.[0]) || tr("Unspecified","Sin indicar")];
+    }
+    function resultStatus(item) {
+      const names = {final:"Final",preliminary:"Preliminar",amended:"Modificado",corrected:"Corregido",registered:"Registrado",unknown:"Desconocido"};
+      return (language === "es" && names[item.status]) || item.status || t("notStated");
+    }
+    const timestamp = item => Date.parse(resultDate(item));
+    const unitOf = item => item.valueQuantity?.code || item.valueQuantity?.unit || "";
+    function buildGroups(items) {
+      const groups = new Map();
+      items.filter(isLaboratoryObservation).forEach((item,i)=>{
+        if (["cancelled","entered-in-error"].includes(item.status)) return;
+        const codes = item.code?.coding || [];
+        const loinc = codes.find(c=>c.system==="http://loinc.org" && c.code);
+        const code = loinc || codes.find(c=>c.system && c.code);
+        const raw = codeText(item.code);
+        const key = JSON.stringify([code?.system,code?.code || raw || i,item.valueQuantity?.system,unitOf(item)]);
+        if (!groups.has(key)) groups.set(key,{key,raw,info:catalog.find(r=>r[0]===loinc?.code),items:[]});
+        groups.get(key).items.push(item);
+      });
+      for (const g of groups.values()) g.items.sort((a,b)=>(timestamp(b)||0)-(timestamp(a)||0));
+      return [...groups.values()];
+    }
+    function label(g) {
+      return g.info ? tr(g.info[2],g.info[3]) : g.raw || tr("Unnamed test","Prueba sin nombre");
+    }
+    function make(parent,tag,content,cls) {
+      const node = document.createElement(tag);
+      if (content != null) node.textContent = content;
+      if (cls) node.className = cls;
+      parent.append(node);
+      return node;
+    }
+    function action(parent,text,handler,cls="quiet") {
+      const btn=make(parent,"button",text,cls);
+      btn.onclick=handler;
+      return btn;
+    }
+    function selectField(parent,title,options,current,change) {
+      const field=make(parent,"label",title);
+      const select=make(field,"select");
+      options.forEach((name,i)=>select.add(new Option(name,i)));
+      select.selectedIndex=current;
+      select.onchange=()=>change(select.selectedIndex);
+      return select;
+    }
+    const emptyFilters=()=>({query:"",date:"",category:0,flag:0,stars:false});
+    let page=0, selected=null, filters=emptyFilters(), groups=[];
+    const stars=new Set();
+    function navigate(next,group=null) {
+      if (page!==next) filters=emptyFilters();
+      page=next;
+      selected=group;
+      render();
+      $("heading").focus();
+      window.scrollTo(0,0);
+    }
+    let checking=false, updateCount=null;
+    async function checkResults() {
+      if (checking) return;
+      checking=true;
+      updateCount=null;
+      render();
+      try {
+        const client=activeClient;
+        if (client.patient.id!==summary.patient.id) throw new Error();
+        const response=await search(client,"Observation",client.patient.id);
+        if (response.unavailable || response.items.partial) throw new Error();
+        const previous=new Map(summary.results.map(v=>[v.id,v.meta?.versionId]));
+        const next=buildGroups(response.items);
+        updateCount=next.flatMap(g=>g.items).filter(v=>v.id && (!previous.has(v.id) || previous.get(v.id)!==v.meta?.versionId)).length;
+        summary.results=response.items;
+        summary.unavailable.results=false;
+        groups=next;
+        if (selected) selected=groups.find(g=>g.key===selected.key) || null;
+      } catch {
+        updateCount=-1;
+      } finally {
+        checking=false;
+        render();
+      }
+    }
+    function render() {
+      const nav=$("menu"), box=$("results");
+      nav.replaceChildren();
+      titles().forEach((title,i)=>{
+        const b=action(nav,title,()=>navigate(i));
+        if (i===page) b.setAttribute("aria-current","page");
+      });
+      $("heading").textContent=selected ? label(selected) : page ? titles()[page] : tr("Your lab results","Tus resultados");
+      $("health").hidden=page!==3;
+      $("profile").hidden=page!==4;
+      box.replaceChildren();
+      box.hidden=page>=3;
+      $("warning").textContent=(summary.otherPartial || summary.results.partial || summary.unavailable.results) ? tr("Some records could not be loaded. History and shared summaries may be incomplete.","Faltan datos. El historial y los resúmenes compartidos podrían estar incompletos.") : "";
+      $("warning").hidden=!$("warning").textContent;
+      if (page>=3) return;
+      if (!page && !selected) {
+        const updates=make(box,"div",null,"bar");
+        action(updates,checking?tr("Checking…","Buscando…"):tr("Check for new results","Buscar resultados nuevos"),checkResults).disabled=checking;
+        const notice=make(updates,"span",null,"muted");
+        notice.setAttribute("role","status");
+        if (updateCount!==null) notice.textContent=updateCount<0 ? t("loadError") : tr("New or updated since last check: ","Nuevos o actualizados desde la última consulta: ")+updateCount;
+      }
+      if (summary.unavailable.results || !groups.length) {
+        make(box,"p",t(summary.unavailable.results?"loadError":"noResults"));
+        return;
+      }
+      if (selected) return detail(box,selected);
+      const labels=[tr("All","Todos"),tr("Normal","Normal"),tr("Flagged","Alterados"),tr("Other / unknown","Otros / sin datos")];
+      if (!page) {
+        make(box,"p",tr("Latest result per test and unit • Lab-reported flags","Último resultado por prueba y unidad • Según el laboratorio"),"muted");
+        const grid=make(box,"div",null,"counts");
+        labels.forEach((name,i)=>{
+          const card=make(grid,"div");
+          make(card,"strong",groups.filter(g=>!i || interpretation(g.items[0])[0]===i).length);
+          make(card,"span",name);
+        });
+      }
+      const search=make(box,"input");
+      search.type="search";
+      search.placeholder=tr("Search by test name or LOINC code","Buscar por prueba o código LOINC");
+      search.setAttribute("aria-label",search.placeholder);
+      search.value=filters.query;
+      search.oninput=()=>{filters.query=search.value; list();};
+      if (page) {
+        const fields=make(box,"div",null,"fields");
+        const date=make(make(fields,"label",t("date")),"input");
+        date.type="date";
+        date.value=filters.date;
+        date.onchange=()=>{filters.date=date.value;list();};
+        selectField(fields,tr("Category","Categoría"),[labels[0],...categories()],filters.category,i=>{filters.category=i;list();});
+        selectField(fields,tr("Interpretation","Interpretación"),labels,filters.flag,i=>{filters.flag=i;list();});
+        const fav=action(fields,"★ "+tr("Favorites","Favoritos"),()=>{filters.stars=!filters.stars;fav.setAttribute("aria-pressed",filters.stars);list();});
+        fav.setAttribute("aria-pressed",filters.stars);
+        action(fields,tr("Clear","Limpiar"),()=>{filters=emptyFilters();render();});
+      }
+      const heading=make(box,"div",null,"bar");
+      const count=make(heading,"h2");
+      if (!page) action(heading,tr("View all →","Ver todos →"),()=>{page=1;navigate(1);});
+      const rows=make(box,"div");
+      rows.setAttribute("aria-live","polite");
+      function list() {
+        rows.replaceChildren();
+        const matches=[];
+        for (const g of groups) {
+          if (page===2 && g.items.length<2 || filters.stars && !stars.has(g.key)) continue;
+          if (filters.category && filters.category!==(g.info?.[1]||0)+1) continue;
+          if (![g.raw,g.info?.[2],g.info?.[3],g.items[0].code?.coding?.map(c=>c.code).join(" ")].join(" ").toLowerCase().includes(filters.query.trim().toLowerCase())) continue;
+          const item=filters.date ? g.items.find(v=>resultDate(v).slice(0,10)===filters.date && (!filters.flag || filters.flag===interpretation(v)[0])) : g.items[0];
+          if (!item || filters.flag && filters.flag!==interpretation(item)[0]) continue;
+          matches.push({g,item});
+        }
+        matches.sort((a,b)=>(timestamp(b.item)||0)-(timestamp(a.item)||0));
+        count.textContent=page===2 ? tr("Repeated tests","Pruebas repetidas") : page ? tr("Latest matches","Últimas coincidencias") : tr("Recent results","Resultados recientes");
+        if (!matches.length) make(rows,"p",tr("No matching tests.","No hay pruebas que coincidan."));
+        for (const {g,item} of matches.slice(0,page?matches.length:5)) {
+          const row=action(rows,"",()=>navigate(page,g),"lab");
+          const name=make(row,"span",(stars.has(g.key)?"★ ":"")+label(g));
+          make(name,"small",formatResultDate(item)+(page===2?" · "+g.items.length+" "+tr("results","resultados"):""));
+          make(row,"strong",resultValue(item));
+          const [kind,text]=interpretation(item);
+          make(row,"span",text,"badge kind"+kind);
+          make(row,"span","›");
+        }
+      }
+      list();
+    }
+    function detail(box,g) {
+      const items=g.items;
+      const match=filters.date ? items.findIndex(v=>resultDate(v).slice(0,10)===filters.date && (!filters.flag || filters.flag===interpretation(v)[0])) : 0;
+      const bar=make(box,"div",null,"bar");
+      action(bar,"← "+titles()[page],()=>navigate(page));
+      action(bar,(stars.has(g.key)?"★ ":"☆ ")+tr("Favorite this session","Favorito de esta sesión"),()=>{
+        if (stars.has(g.key)) stars.delete(g.key); else stars.add(g.key);
+        render();
+      });
+      action(bar,tr("Print / Save PDF","Imprimir / Guardar PDF"),()=>window.print());
+      make(box,"p",g.raw,"muted");
+      make(box,"p",tr("Latest","Último")+" · "+formatResultDate(items[0])+" · "+resultValue(items[0])+" · "+interpretation(items[0])[1],"result-current");
+      if (g.info) make(box,"p",tr(g.info[4],g.info[5]));
+      make(box,"p",tr("Reference ranges vary by lab. Ask your care team what your results mean.","Los intervalos varían según el laboratorio. Consulta a tu equipo médico sobre tus resultados."),"result-note");
+      make(box,"h2",tr("Full history","Historial completo"));
+      if (items.length>1) {
+        const fields=make(box,"div",null,"fields");
+        const opts=items.map(v=>formatResultDate(v)+" · "+resultValue(v));
+        const a=selectField(fields,tr("Compare","Comparar"),opts,match===0?1:0,compare);
+        const b=selectField(fields,tr("With","Con"),opts,Math.max(match,0),compare);
+        const comparison=make(box,"div",null,"scroll");
+        function compare(){comparison.replaceChildren(resultTable([items[a.selectedIndex],items[b.selectedIndex]]));}
+        compare();
+        if (unitOf(items[0])) {
+          make(box,"p",tr("Dated numeric values only","Solo valores numéricos con fecha")+" · "+unitOf(items[0]),"muted");
+          box.append(drawHistoryChart(label(g)+" ("+unitOf(items[0])+")",items));
+        }
+        else make(box,"p",tr("No chart without comparable units.","Sin gráfica cuando faltan unidades comparables."));
+      } else make(box,"p",t("noEarlier"));
+      make(box,"h3",tr("All measurements","Todas las mediciones"));
+      make(box,"div",null,"scroll").append(resultTable(items));
+    }
+
     function t(key) { return translations[language][key] || translations.en[key] || key; }
     function applyLanguage() {
       document.documentElement.lang = language;
@@ -202,7 +459,12 @@
       var toggle = document.getElementById("language-toggle");
       toggle.textContent = language === "en" ? "Español" : "English";
       toggle.setAttribute("aria-label", language === "en" ? "Cambiar idioma a español" : "Change language to English");
-      if (summary) renderResultHistory(summary.results, summary.unavailable.results);
+      $("privacy").textContent=tr("Synthetic data only. Anyone with the link can read the summary.","Solo datos ficticios. Cualquier persona con el enlace puede leer el resumen.");
+      $("share-link").setAttribute("aria-label",t("shareHeading"));
+      $("qr").setAttribute("aria-label",tr("Health link QR code","Código QR del enlace de salud"));
+      if (summary) showSummary(summary);
+      if (!$("error").hidden) $("error").textContent=t("loadError");
+      if (!$("share-link").hidden) $("share-status").textContent=tr("Scan this code, or copy the link.","Escanea el código o copia el enlace.");
     }
     document.getElementById("language-toggle").addEventListener("click", function () {
       language = language === "en" ? "es" : "en";
@@ -225,14 +487,16 @@
     });
 
     document.getElementById("share").addEventListener("click", function () {
+      if (!confirm(tr("Upload the encrypted synthetic summary to the public demo server?","¿Subir el resumen ficticio cifrado al servidor público de demostración?"))) return;
       createHealthLink(summary).catch(function (error) {
-        document.getElementById("share-status").textContent = error.message || String(error);
+        document.getElementById("share-status").textContent = t("loadError");
       });
     });
 
     // The sandbox does not implement Patient/$summary. These reads are the
     // sections of an International Patient Summary, scoped to the signed-in patient.
     function loadSummary(client) {
+      activeClient=client;
       var id = client.patient.id;
       return Promise.all([
         client.patient.read(),
@@ -243,6 +507,7 @@
         search(client, "Observation", id)
       ]).then(function (rows) {
         summary = {
+          otherPartial: rows.slice(1,5).some(row=>row.items.partial || row.unavailable),
           patient: rows[0],
           problems: rows[1].items,
           allergies: rows[2].items,
@@ -269,12 +534,12 @@
     }
 
     function readPages(client, url, collected, pageCount) {
-      if (!url || pageCount >= 5) return Promise.resolve(collected);
+      if (!url || pageCount >= 5) { collected.partial=true; return Promise.resolve(collected); }
       return client.request(url).then(function (bundle) {
         var rows = ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
         var all = collected.concat(rows);
         var next = ((bundle && bundle.link) || []).filter(function (link) { return link.relation === "next"; })[0];
-        return next ? readPages(client, next.url, all, pageCount + 1).catch(function () { return all; }) : all;
+        return next ? readPages(client, next.url, all, pageCount + 1).catch(function () { all.partial=true; return all; }) : all;
       });
     }
 
@@ -284,80 +549,23 @@
       var patient = data.patient;
       document.getElementById("identity").textContent = [
         formatName(patient),
-        patient.gender || "gender not recorded",
-        patient.birthDate || "birth date not recorded",
-        formatAge(patient.birthDate)
+        patient.birthDate || t("notRecorded")
       ].join(" · ");
       fillList("problems", data.problems, function (item) { return codeText(item.code); }, data.unavailable.problems);
       fillList("allergies", data.allergies, function (item) { return codeText(item.code); }, data.unavailable.allergies);
       fillList("medications", data.medications, medicationName, data.unavailable.medications);
       fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); }, data.unavailable.immunizations);
-      renderResultHistory(data.results, data.unavailable.results);
-    }
-
-    function renderResultHistory(items, unavailable) {
-      var container = document.getElementById("results");
-      container.textContent = "";
-      var labs = (items || []).filter(isLaboratoryObservation).sort(function (a, b) {
-        return resultDate(b).localeCompare(resultDate(a));
-      });
-      if (!labs.length) {
-        var empty = document.createElement("p");
-        empty.textContent = unavailable ? t("loadError") : t("noResults");
-        container.appendChild(empty);
-        return;
-      }
-
-      var groups = {};
-      labs.forEach(function (item) {
-        var label = codeText(item.code) || "Unnamed test";
-        if (!groups[label]) groups[label] = [];
-        groups[label].push(item);
-      });
-
-      Object.keys(groups).sort().forEach(function (label) {
-        var history = groups[label];
-        var card = document.createElement("article");
-        card.className = "result-card";
-        var heading = document.createElement("h3");
-        heading.textContent = label;
-        card.appendChild(heading);
-
-        var latestLine = document.createElement("p");
-        latestLine.className = "result-current";
-        latestLine.textContent = resultValue(history[0]) + " · " + formatResultDate(history[0]);
-        card.appendChild(latestLine);
-        var latestMeta = document.createElement("p");
-        latestMeta.className = "muted";
-        latestMeta.textContent = t("range") + ": " + referenceRange(history[0]) + " · " + t("status") + ": " + resultStatus(history[0]);
-        card.appendChild(latestMeta);
-
-        if (history.length > 1) {
-          card.appendChild(drawHistoryChart(label, history));
-          var details = document.createElement("details");
-          var summaryLine = document.createElement("summary");
-          summaryLine.textContent = history.length === 2 ? t("earlierOne") : t("earlierMany").replace("{count}", history.length - 1);
-          details.appendChild(summaryLine);
-          details.appendChild(resultTable(history.slice(1)));
-          card.appendChild(details);
-        } else {
-          var noHistory = document.createElement("p");
-          noHistory.className = "muted";
-          noHistory.textContent = t("noEarlier");
-          card.appendChild(noHistory);
-        }
-        container.appendChild(card);
-      });
+      groups=buildGroups(data.results); render();
     }
 
     function drawHistoryChart(label, items) {
       var points = items.map(function (item) {
         var quantity = item.valueQuantity;
-        return quantity && typeof quantity.value === "number" ? { item: item, value: quantity.value } : null;
+        return quantity && Number.isFinite(quantity.value) && !quantity.comparator && Number.isFinite(timestamp(item)) ? { item: item, value: quantity.value } : null;
       }).filter(Boolean).reverse();
       var wrap = document.createElement("div");
       wrap.className = "chart-wrap";
-      if (points.length < 2) {
+      if (points.length < 2 || timestamp(points[0].item)===timestamp(points.at(-1).item)) {
         var note = document.createElement("p");
         note.className = "muted";
         note.textContent = t("graphInsufficient");
@@ -369,7 +577,7 @@
       var max = Math.max.apply(null, points.map(function (p) { return p.value; }));
       var spread = max - min || Math.max(Math.abs(max) * .1, 1);
       min -= spread * .12; max += spread * .12;
-      var x = function (i) { return left + i * (width - left - right) / (points.length - 1); };
+      var x = function (i) { return left + (timestamp(points[i].item)-timestamp(points[0].item)) * (width-left-right) / (timestamp(points.at(-1).item)-timestamp(points[0].item)); };
       var y = function (value) { return top + (max - value) * (height - top - bottom) / (max - min); };
       var svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
       svg.setAttribute("viewBox", "0 0 " + width + " " + height);
@@ -427,7 +635,7 @@
       table.className = "history-table";
       var head = document.createElement("thead");
       var headRow = document.createElement("tr");
-      [t("date"), t("result"), t("range"), t("status")].forEach(function (label) {
+      [t("date"), t("result"), t("range"), tr("Interpretation","Interpretación"), t("status")].forEach(function (label) {
         var th = document.createElement("th");
         th.scope = "col";
         th.textContent = label;
@@ -438,7 +646,7 @@
       var body = document.createElement("tbody");
       items.forEach(function (item) {
         var row = document.createElement("tr");
-        [formatResultDate(item), resultValue(item), referenceRange(item), resultStatus(item)].forEach(function (value) {
+        [formatResultDate(item), resultValue(item), referenceRange(item), interpretation(item)[1], resultStatus(item)].forEach(function (value) {
           var cell = document.createElement("td");
           cell.textContent = value;
           row.appendChild(cell);
@@ -457,13 +665,13 @@
     function formatResultDate(item) {
       var value = resultDate(item);
       if (!value) return t("notRecorded");
-      var date = new Date(value);
+      var date = new Date(value.slice(0,10)+"T12:00:00");
       return isNaN(date.getTime()) ? value : date.toLocaleDateString(language === "es" ? "es" : "en-US");
     }
 
     function resultValue(item) {
       var quantity = item.valueQuantity;
-      if (quantity && quantity.value != null) return quantity.value + (quantity.unit ? " " + quantity.unit : "");
+      if (quantity && quantity.value != null) return (quantity.comparator || "") + quantity.value + " " + (quantity.unit || quantity.code || "");
       if (item.valueString) return item.valueString;
       if (item.valueCodeableConcept) return codeText(item.valueCodeableConcept);
       if (item.valueBoolean != null) return item.valueBoolean ? t("yes") : t("no");
@@ -484,11 +692,6 @@
       return t("notProvided");
     }
 
-    function resultStatus(item) {
-      var coding = (((item.interpretation || [])[0] || {}).coding || [])[0];
-      return (coding && (coding.display || coding.code)) || item.status || t("notStated");
-    }
-
     function fillList(id, items, label, unavailable) {
       var list = document.getElementById(id);
       list.textContent = "";
@@ -500,7 +703,7 @@
       }
       items.forEach(function (item) {
         var li = document.createElement("li");
-        li.textContent = label(item) || "Unnamed";
+        li.textContent = label(item) || tr("Unnamed","Sin nombre");
         list.appendChild(li);
       });
     }
@@ -510,7 +713,7 @@
     // https://hl7.org/fhir/uv/smart-health-cards-and-links/links-specification.html
     async function createHealthLink(data) {
       var status = document.getElementById("share-status");
-      status.textContent = "Encrypting the summary…";
+      status.textContent = tr("Encrypting the summary…","Cifrando el resumen…");
       var jose = await import("https://cdn.jsdelivr.net/npm/jose@4.15.5/+esm");
       var bundle = ipsBundle(data);
       var keyBytes = crypto.getRandomValues(new Uint8Array(32));
@@ -519,7 +722,7 @@
         .setProtectedHeader({ alg: "dir", enc: "A256GCM", cty: "application/fhir+json" })
         .encrypt(keyBytes);
 
-      status.textContent = "Hosting the encrypted file…";
+      status.textContent = tr("Hosting the encrypted file…","Subiendo el archivo cifrado…");
       var created = await fetch("https://api.vaxx.link/api/shl", {
         method: "POST",
         headers: { "content-type": "application/json" },
@@ -549,7 +752,7 @@
       box.hidden = false;
       box.value = viewer;
       await drawQr(viewer);
-      status.textContent = "Scan this code, or copy the link.";
+      status.textContent = tr("Scan this code, or copy the link.","Escanea el código o copia el enlace.");
     }
 
     function drawQr(text) {
@@ -645,10 +848,10 @@
     function formatName(patient) {
       var names = Array.isArray(patient.name) ? patient.name : [];
       var name = names.filter(function (item) { return item.use === "official"; })[0] || names[0];
-      if (!name) return "Name not recorded";
+      if (!name) return tr("Name not recorded","Nombre no registrado");
       if (name.text) return name.text;
       var given = Array.isArray(name.given) ? name.given.join(" ") : "";
-      return (given + " " + (name.family || "")).trim() || "Name not recorded";
+      return (given + " " + (name.family || "")).trim() || tr("Name not recorded","Nombre no registrado");
     }
 
     function formatAge(birthDate) {
@@ -673,7 +876,7 @@
     function showError(error) {
       var node = document.getElementById("error");
       node.hidden = false;
-      node.textContent = (error && error.message) || String(error);
+      node.textContent = t("loadError");
     }
   </script>
 </body>
