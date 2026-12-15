@@ -116,6 +116,9 @@
       .surface{padding:0;border:none}
       tr,svg{break-inside:avoid}
     }
+    .panel{margin:1.25rem 0}
+    .panel h3{display:flex;align-items:center;justify-content:space-between;gap:.6rem;background:var(--mint);color:var(--teal-dark);padding:.8rem 1rem;border-radius:.7rem;margin:0 0 .3rem}
+    .panel h3 span{background:white;border-radius:1rem;padding:.1rem .65rem;font-size:.88rem}
   </style>
 </head>
 <body>
@@ -223,7 +226,28 @@
     const $ = id => document.getElementById(id);
     const tr = (en, es) => language === "es" ? es : en;
     const titles = () => [tr("Home","Inicio"),tr("My results","Resultados"),tr("Trends","Tendencias"),tr("Health summary","Salud"),tr("Profile","Perfil")];
-    const categories = () => [tr("Other","Otros"),tr("Blood count","Hemograma"),tr("Metabolic","Metabolismo"),tr("Lipids","Lípidos"),"Diabetes",tr("Kidney","Riñón"),tr("Liver","Hígado"),tr("Thyroid","Tiroides"),tr("Urine","Orina")];
+    const categories = () => [
+      tr("Complete blood count (CBC)","Hemograma completo (CBC)"),
+      tr("Comprehensive metabolic panel (CMP)","Panel metabólico completo (CMP)"),
+      tr("Lipid profile","Perfil lipídico"),
+      tr("Other tests","Otras pruebas")
+    ];
+    // Display families only. These do not imply a shared order or collection time.
+    const panelCodes = [
+      "58410-2 57021-8 718-7 6690-2 26464-8 789-8 26453-1 4544-3 20570-8 777-3 26515-7 787-2 785-6 786-4 788-0 21000-5 32623-1 751-8 770-8 731-0 736-9 742-7 5905-5 711-2 713-8 704-7 706-2",
+      "24323-8 2345-7 2339-0 14749-6 3094-0 2160-0 14682-9 2951-2 2823-3 2075-0 2028-9 1963-8 17861-6 2000-8 2885-2 1751-7 1975-2 14631-6 6768-6 1920-8 1742-6",
+      "24331-1 57698-3 2093-3 14647-2 2085-9 14646-4 2089-1 13457-7 18262-6 22748-8 2571-8 14927-8 43396-1 9830-1 13458-5"
+    ].map(line=>new Set(line.split(" ")));
+    const panelNames = [
+      /^(cbc|complete blood count|hemograma completo|hemoglobin|hemoglobina|hematocrit|hematocrito|wbc|rbc|white blood cells|red blood cells|platelets|plaquetas|mcv|mch|mchc|rdw)$/,
+      /^(cmp|comprehensive metabolic panel|glucose|glucosa|sodium|sodio|potassium|potasio|chloride|cloruro|calcium|calcio|creatinine|creatinina|bun|albumin|albúmina|total protein|total bilirubin|alkaline phosphatase|ast|alt|co2)$/,
+      /^(lipid panel|lipid profile|perfil lipídico|total cholesterol|cholesterol|colesterol total|hdl|ldl|hdl cholesterol|ldl cholesterol|triglycerides|triglicéridos)$/
+    ];
+    function panelFor(loinc,raw) {
+      const i=loinc ? panelCodes.findIndex(set=>set.has(loinc.code))
+                    : panelNames.findIndex(pattern=>pattern.test((raw||"").trim().toLowerCase()));
+      return i<0 ? 3 : i;
+    }
     // Common LOINC observations. Preserve the source description in the detail view.
     const catalog = [
       ["718-7",1,"Hemoglobin","Hemoglobina","A protein that carries oxygen in red blood cells.","Proteína que transporta oxígeno en los glóbulos rojos."],
@@ -265,7 +289,7 @@
         const code = loinc || codes.find(c=>c.system && c.code);
         const raw = codeText(item.code);
         const key = JSON.stringify([code?.system,code?.code || raw || i,item.valueQuantity?.system,unitOf(item)]);
-        if (!groups.has(key)) groups.set(key,{key,raw,info:catalog.find(r=>r[0]===loinc?.code),items:[]});
+        if (!groups.has(key)) groups.set(key,{key,raw,panel:panelFor(loinc,raw),info:catalog.find(r=>r[0]===loinc?.code),items:[]});
         groups.get(key).items.push(item);
       });
       for (const g of groups.values()) g.items.sort((a,b)=>(timestamp(b)||0)-(timestamp(a)||0));
@@ -367,6 +391,7 @@
           make(card,"span",name);
         });
       }
+      make(box,"p",tr("Tests are grouped by type and may come from different dates.","Las pruebas se agrupan por tipo y pueden ser de distintas fechas."),"muted");
       const search=make(box,"input");
       search.type="search";
       search.placeholder=tr("Search by test name or LOINC code","Buscar por prueba o código LOINC");
@@ -379,7 +404,7 @@
         date.type="date";
         date.value=filters.date;
         date.onchange=()=>{filters.date=date.value;list();};
-        selectField(fields,tr("Category","Categoría"),[labels[0],...categories()],filters.category,i=>{filters.category=i;list();});
+        selectField(fields,tr("Test group","Grupo de pruebas"),[labels[0],...categories()],filters.category,i=>{filters.category=i;list();});
         selectField(fields,tr("Interpretation","Interpretación"),labels,filters.flag,i=>{filters.flag=i;list();});
         const fav=action(fields,"★ "+tr("Favorites","Favoritos"),()=>{filters.stars=!filters.stars;fav.setAttribute("aria-pressed",filters.stars);list();});
         fav.setAttribute("aria-pressed",filters.stars);
@@ -395,24 +420,37 @@
         const matches=[];
         for (const g of groups) {
           if (page===2 && g.items.length<2 || filters.stars && !stars.has(g.key)) continue;
-          if (filters.category && filters.category!==(g.info?.[1]||0)+1) continue;
-          if (![g.raw,g.info?.[2],g.info?.[3],g.items[0].code?.coding?.map(c=>c.code).join(" ")].join(" ").toLowerCase().includes(filters.query.trim().toLowerCase())) continue;
+          if (filters.category && filters.category!==g.panel+1) continue;
+          if (![categories()[g.panel],g.raw,g.info?.[2],g.info?.[3],g.items[0].code?.coding?.map(c=>c.code).join(" ")].join(" ").toLowerCase().includes(filters.query.trim().toLowerCase())) continue;
           const item=filters.date ? g.items.find(v=>resultDate(v).slice(0,10)===filters.date && (!filters.flag || filters.flag===interpretation(v)[0])) : g.items[0];
           if (!item || filters.flag && filters.flag!==interpretation(item)[0]) continue;
           matches.push({g,item});
         }
         matches.sort((a,b)=>(timestamp(b.item)||0)-(timestamp(a.item)||0));
-        count.textContent=page===2 ? tr("Repeated tests","Pruebas repetidas") : page ? tr("Latest matches","Últimas coincidencias") : tr("Recent results","Resultados recientes");
+        count.textContent=page===2 ? tr("Repeated tests","Pruebas repetidas") : page ? tr("Latest matches","Últimas coincidencias") : tr("Results by group","Resultados por grupo");
         if (!matches.length) make(rows,"p",tr("No matching tests.","No hay pruebas que coincidan."));
-        for (const {g,item} of matches.slice(0,page?matches.length:5)) {
-          const row=action(rows,"",()=>navigate(page,g),"lab");
+        categories().forEach((title,index)=>{
+          const subset=matches.filter(({g})=>g.panel===index);
+          if (!subset.length) return;
+          const section=make(rows,"section",null,"panel");
+          const head=make(section,"h3",title);
+          make(head,"span",subset.length);
+          const limit=page || filters.query.trim() ? subset.length : 3;
+          for (const {g,item} of subset.slice(0,limit)) {
+          const row=action(section,"",()=>navigate(page,g),"lab");
           const name=make(row,"span",(stars.has(g.key)?"★ ":"")+label(g));
           make(name,"small",formatResultDate(item)+(page===2?" · "+g.items.length+" "+tr("results","resultados"):""));
           make(row,"strong",resultValue(item));
           const [kind,text]=interpretation(item);
           make(row,"span",text,"badge kind"+kind);
           make(row,"span","›");
-        }
+          }
+          if (subset.length>limit) action(section,tr("View all","Ver todos")+" ("+subset.length+") →",()=>{
+            page=1;
+            filters.category=index+1;
+            navigate(1);
+          });
+        });
       }
       list();
     }
@@ -426,6 +464,7 @@
         render();
       });
       action(bar,tr("Print / Save PDF","Imprimir / Guardar PDF"),()=>window.print());
+      make(box,"p",categories()[g.panel],"eyebrow");
       make(box,"p",g.raw,"muted");
       make(box,"p",tr("Latest","Último")+" · "+formatResultDate(items[0])+" · "+resultValue(items[0])+" · "+interpretation(items[0])[1],"result-current");
       if (g.info) make(box,"p",tr(g.info[4],g.info[5]));
