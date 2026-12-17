@@ -92,7 +92,7 @@ These checks are not a substitute for validation against the FHIR R4 specificati
 
 ## SMART Health Link / document export
 
-The optional sharing workflow creates a document Bundle with a Composition and UUID-based `urn:uuid:` references. Source sandbox resources are cloned before IDs are assigned, so the in-memory patient record is not mutated. Empty sections use the HL7 list-empty-reason `nilknown` code. The generated Bundle is structurally checked before encryption.
+The optional sharing workflow creates a document Bundle with a Composition and UUID-based `urn:uuid:` references. Source sandbox resources are cloned before IDs are assigned, so the in-memory patient record is not mutated. Empty sections use the HL7 list-empty-reason `unavailable` code rather than implying that the patient has no known condition or allergy. The generated Bundle is structurally checked before encryption.
 
 This is a demonstration export, not a claim of certified IPS conformance or production SHL interoperability. Anyone with the complete link and key may read the summary. Use synthetic data only.
 
