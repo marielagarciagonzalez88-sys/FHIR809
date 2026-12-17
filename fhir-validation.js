@@ -12,7 +12,8 @@
   function validateBundle(bundle) {
     const errors = [];
     if (!bundle || typeof bundle !== 'object' || bundle.resourceType !== 'Bundle') return { valid:false, errors:['FHIR response must be a Bundle resource.'] };
-    if (!Array.isArray(bundle.entry)) errors.push('Bundle.entry must be an array when present.');
+    if (bundle.type != null && typeof bundle.type !== 'string') errors.push('Bundle.type must be a string.');
+    if (bundle.entry != null && !Array.isArray(bundle.entry)) errors.push('Bundle.entry must be an array when present.');
     (bundle.entry || []).forEach((entry, i) => {
       if (!entry || typeof entry !== 'object') errors.push('Bundle.entry[' + i + '] must be an object.');
       else if (!entry.resource) errors.push('Bundle.entry[' + i + '] has no resource.');
@@ -35,7 +36,7 @@
     const sections=groups.map(([title,code,resources]) => {
       const refs=resources.map(add); const section={title,code:{coding:[{system:'http://loinc.org',code,display:title}]}};
       if(refs.length) section.entry=refs.map(reference=>({reference}));
-      else section.emptyReason={coding:[{system:'http://terminology.hl7.org/CodeSystem/list-empty-reason',code:'nilknown',display:'Nil Known'}]};
+      else section.emptyReason={coding:[{system:'http://terminology.hl7.org/CodeSystem/list-empty-reason',code:'unavailable',display:'Unavailable'}]};
       return section;
     });
     const composition={resourceType:'Composition',status:'final',type:{coding:[{system:'http://loinc.org',code:'60591-5',display:'Patient summary Document'}]},subject:{reference:patientUrl},date:new Date().toISOString(),title:'International Patient Summary',author:[{display:'LabZenvora SMART patient app'}],section:sections};
