@@ -80,3 +80,28 @@ The **Create health link** feature encrypts the summary in the browser and uploa
 ## Requirement walkthrough
 
 The app demonstrates SMART launch, scoped patient-context FHIR reads, a meaningful use of the returned data (lab history visualization), a substantive change to the starter app, and explicit handling of missing information. See `DEMO.md` for an order to show those pieces and explain why the graph and dashboard were added.
+
+## Data validation and automated checks
+
+The browser app performs lightweight structural checks before processing FHIR responses:
+- A Patient response must identify itself as a `Patient` resource.
+- Search responses must be FHIR `Bundle` resources with resource entries.
+- A structural validation failure is treated as a failed request, not an empty result.
+
+These checks are not a substitute for validation against the FHIR R4 specification or implementation-guide profiles. Formal conformance testing requires a FHIR validator and the applicable profiles.
+
+## SMART Health Link / document export
+
+The optional sharing workflow creates a document Bundle with a Composition and UUID-based `urn:uuid:` references. Source sandbox resources are cloned before IDs are assigned, so the in-memory patient record is not mutated. Empty sections use the HL7 list-empty-reason `nilknown` code. The generated Bundle is structurally checked before encryption.
+
+This is a demonstration export, not a claim of certified IPS conformance or production SHL interoperability. Anyone with the complete link and key may read the summary. Use synthetic data only.
+
+## Run automated tests
+
+Install a current Node.js LTS release, then run:
+
+```bash
+node --test
+```
+
+The tests cover resource type and ID checks, valid and invalid Bundles, empty search results, UUID-based document references, and source-resource immutability. They do not test live SMART authorization or prove full FHIR profile conformance.
