@@ -937,11 +937,23 @@
         "2075-0": {units:["mmol/L"], both:[98,107], source:"Mayo Clinic Laboratories CMP"},
         "1963-8": {units:["mmol/L"], both:[22,29], source:"Mayo Clinic Laboratories CMP"},
         "3094-0": {units:["mg/dL"], m:[8,24], f:[6,21], source:"Mayo Clinic Laboratories CMP"},
-        "1743-4": {units:["U/L","IU/L"], m:[7,55], f:[7,45], source:"Mayo Clinic Laboratories CMP"}
+        "2160-0": {units:["mg/dL"], m:[0.74,1.35], f:[0.59,1.04], source:"Mayo Clinic Laboratories CMP"},
+        "17861-6": {units:["mg/dL"], ageBands:[[18,59,8.6,10.0],[60,90,8.8,10.2],[91,120,8.2,9.6]], source:"Mayo Clinic Laboratories CMP"},
+        "2345-7": {units:["mg/dL"], both:[70,140], source:"Mayo Clinic Laboratories CMP (random glucose)"},
+        "2885-2": {units:["g/dL"], both:[6.3,7.9], source:"Mayo Clinic Laboratories CMP"},
+        "1751-7": {units:["g/dL"], both:[3.5,5.0], source:"Mayo Clinic Laboratories CMP"},
+        "30239-8": {units:["U/L","IU/L"], m:[8,48], f:[8,43], source:"Mayo Clinic Laboratories CMP"},
+        "6768-6": {units:["U/L","IU/L"], m:[40,129], f:[35,104], source:"Mayo Clinic Laboratories CMP"},
+        "1743-4": {units:["U/L","IU/L"], m:[7,55], f:[7,45], source:"Mayo Clinic Laboratories CMP"},
+        "1975-2": {units:["mg/dL"], both:[0,1.2], source:"Mayo Clinic Laboratories CMP"}
       };
       const rule = rules[loinc];
       if (!rule || !rule.units.includes(unit)) return null;
-      const bounds = rule.both || (gender === "male" ? rule.m : gender === "female" ? rule.f : null);
+      let bounds = rule.both || (gender === "male" ? rule.m : gender === "female" ? rule.f : null);
+      if (rule.ageBands) {
+        const band = rule.ageBands.find(([min,max]) => age >= min && age <= max);
+        bounds = band ? [band[2],band[3]] : null;
+      }
       if (!bounds) return null;
       const range = {
         low:{value:bounds[0],unit,code:unit},
