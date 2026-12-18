@@ -12,7 +12,7 @@ LabZenvora is a bilingual (English/Spanish), patient-facing SMART on FHIR R4 edu
 
 ### Patient dashboard
 - Welcome screen with a quick overview of available laboratory tests.
-- Summary counts for tests, tests with history, and results flagged by the source laboratory.
+- Summary counts for tests, tests with history, and results flagged by the app's interpretation logic.
 - Shortcuts to results, trends, and the health summary.
 - Refresh action to check for new or updated laboratory observations.
 
@@ -23,21 +23,23 @@ LabZenvora is a bilingual (English/Spanish), patient-facing SMART on FHIR R4 edu
 - Includes search by test name or LOINC code.
 - Provides filters for test group, date, interpretation, and favorites.
 - Shows a detailed view with the full measurement history and a comparison table.
-- Displays a history graph when at least two dated numeric results with comparable units are available.
+- Displays a history graph when at least two dated numeric results are available for the test.
 - Includes print / Save PDF support.
 
 ### Reference ranges and interpretation
 - A reference range supplied with the individual FHIR Observation is preferred.
-- The app does **not** invent a missing reference range or assume that one generic range applies to every patient.
-- When the laboratory supplies an interpretation flag, such as normal, high, low, or abnormal, the app displays that flag.
-- If no laboratory interpretation is supplied, the app compares a numeric result only with that Observation's own reference range, and only when the units are compatible.
-- If the result or a suitable reference range is missing, or the units do not match, the app displays **Interpretation unavailable**.
-- A result marked high or low is not a diagnosis. Clinical meaning depends on the patient's history and the laboratory's methods and reference interval.
+- If the Observation does not include a range, the app has a limited set of adult fallback intervals for selected LOINC-coded CBC and chemistry tests, plus MCH. These fallbacks are applied only when the patient was an adult on the test date and the result unit matches an accepted unit.
+- The fallback list is limited and is not a comprehensive reference-range database. It should not be treated as universal for every laboratory or patient.
+- When the laboratory supplies a recognized interpretation flag, such as normal (N), high (H), low (L), or abnormal (A), the app uses that flag first.
+- If no recognized flag is supplied, the app compares a numeric result with an available compatible reference range.
+- If the result or a suitable range is missing, or the units do not match, the app displays **Interpretation unavailable** rather than guessing.
+- Lipid, diabetes, thyroid, eGFR, and other tests may require clinical decision thresholds or additional patient context. The app does not currently infer those thresholds.
+- A high or low flag is not a diagnosis. Clinical meaning depends on the patient's history and the laboratory's methods and reference interval.
 
 ### Patient health summary
 - Shows recorded conditions, allergies, medication requests, and immunizations.
 - Provides a plain-language overview of the information available in the connected patient record.
-- Highlights laboratory results flagged by the reporting system and suggests discussing them with a healthcare professional.
+- Highlights laboratory results flagged by the app and suggests discussing them with a healthcare professional.
 - Clearly distinguishes a successful search with no records from a failed request.
 - Does not treat an empty allergy list as proof that the patient has no allergies.
 
@@ -64,27 +66,26 @@ The app uses SMART on FHIR R4 patient-standalone launch. After authorization, it
 | FHIR resource | Purpose in the app |
 | --- | --- |
 | Patient | Patient identity and birth date |
-| Observation | Laboratory results and measurement history |
+| Observation | Laboratory results, units, dates, reference ranges, interpretation flags, and history |
 | Condition | Recorded health conditions |
 | AllergyIntolerance | Recorded allergies |
 | MedicationRequest | Medication requests |
 | Immunization | Immunization records |
 
-Laboratory observations are requested using the laboratory category and sorted by date. The app reads FHIR Bundle entries and follows available pagination links, with a bounded number of pages.
+Laboratory observations are requested using the laboratory category and sorted by date. The app reads FHIR Bundle entries and follows available pagination links, with a bounded number of pages. The app reads patient data; it does not create or modify clinical records.
 
-The launch page requests patient-context read access for the resources above, along with the standard SMART launch identity scopes. The app does not create or modify clinical records.
+## Missing information and errors
 
-## Reference range limitations
-
-Reference intervals vary by laboratory, method, units, age, sex, and other clinical factors. LabZenvora therefore prioritizes the reference range included in each laboratory Observation. If a suitable range is not present, the app avoids guessing and may show **Not provided** or **Interpretation unavailable**.
-
-The current app does not claim to provide a comprehensive set of U.S. standard reference ranges for every test. Some clinical measures (for example, cholesterol, HbA1c, and eGFR) may require clinical decision thresholds or additional context rather than a single general reference interval.
+- A successful empty search displays **No information recorded**.
+- A failed request displays a message that the information could not be loaded.
+- Missing laboratory reference ranges and unsupported interpretations are identified as unavailable rather than being guessed.
+- If some FHIR requests fail or return incomplete pages, the dashboard warns that parts of the record may be incomplete.
 
 ## Run and host the project
 
 This is a static HTML, CSS, and JavaScript project. There is no package installation or build step.
 
-- `index.html`: patient dashboard, FHIR data display, laboratory result details, history charts, interpretation, bilingual interface, and optional sharing.
+- `index.html`: patient dashboard, FHIR data display, laboratory result details, history charts, reference-range and interpretation logic, bilingual interface, and optional sharing.
 - `launch.html`: SMART authorization and sandbox launch configuration.
 - `health.html`: static hosting check.
 - `DEMO.md`: demonstration walkthrough.
@@ -97,4 +98,4 @@ The optional sharing feature encrypts a patient summary in the browser and uploa
 
 ## Project purpose
 
-LabZenvora demonstrates how SMART on FHIR can make patient-authorized health information easier to explore. Its current focus is a clear patient dashboard, laboratory result history, cautious display of laboratory-provided interpretation and reference range information, and transparent handling of missing data.
+LabZenvora demonstrates how SMART on FHIR can make patient-authorized health information easier to explore. Its current focus is a clear patient dashboard, laboratory result history, cautious display of laboratory-provided and limited fallback reference ranges, patient-friendly explanations, and transparent handling of missing data.
