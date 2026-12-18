@@ -139,6 +139,7 @@
       <nav id="menu"></nav>
       <div>
         <p id="identity" class="muted"></p>
+        <section class="result-note" aria-label="Demo data option"><strong data-i18n="demoTitle">Want to see how LabZenvora works?</strong><p data-i18n="demoNote">The connected test patient may not have lab results. You can switch to clearly labeled fictional demo results.</p><button id="demo-toggle" type="button" class="language-toggle" data-i18n="showDemo">Show demo results</button><span id="demo-status" class="muted" role="status"></span></section>
         <h1 id="heading" tabindex="-1"></h1>
         <p id="warning" role="alert" hidden></p>
         <section id="results" class="surface"></section>
@@ -196,6 +197,8 @@
     var params = new URLSearchParams(location.search);
     var cameBackFromAuth = params.has("code") || params.has("error") || params.has("state");
     var summary = null;
+    var connectedSummary = null;
+    var usingDemo = false;
     let activeClient;
     var language = localStorage.getItem("labzenvora-language") || "en";
     var translations = {
@@ -215,7 +218,8 @@
         noValue: "Value not recorded", notProvided: "Not provided", notStated: "Not stated",
         yes: "Yes", no: "No", graphLabel: "History graph for {test}", graphInsufficient: "A graph needs at least two numeric results.",
         clinicalEyebrow: "PATIENT-FRIENDLY OVERVIEW", clinicalHeading: "Your patient summary", followUpHeading: "Suggested follow-up",
-        clinicalDisclaimer: "This is an educational summary of information in the connected record, not a diagnosis or a treatment plan. A qualified healthcare professional must interpret results in context."
+        clinicalDisclaimer: "This is an educational summary of information in the connected record, not a diagnosis or a treatment plan. A qualified healthcare professional must interpret results in context.",
+        demoTitle: "Want to see how LabZenvora works?", demoNote: "The connected test patient may not have lab results. You can switch to clearly labeled fictional demo results.", showDemo: "Show demo results", showReal: "Return to sandbox patient", demoActive: "DEMO MODE — all information below is fictional and is not connected to a real patient.", demoPatient: "LabZenvora Demo Patient", demoDisclaimer: "Fictional teaching data only. These values are invented examples, not real medical results and must not be used for medical decisions."
       },
       es: {
         tagline: "Tus resultados. Tu salud. Tu claridad.", landingHeading: "Entiende mejor tus resultados de laboratorio.", overviewLabel: "RESUMEN DEL PACIENTE", welcomeHeading: "Tu resumen de salud", welcomeNote: "Tus resultados recientes y el historial para compararlos.", resultsEyebrow: "TU SALUD DE UN VISTAZO", shareEyebrow: "COMPARTE TU RESUMEN",
@@ -233,7 +237,8 @@
         noValue: "Valor no registrado", notProvided: "No indicado", notStated: "No especificado",
         yes: "Sí", no: "No", graphLabel: "Gráfica histórica de {test}", graphInsufficient: "Se necesitan al menos dos resultados numéricos para crear una gráfica.",
         clinicalEyebrow: "RESUMEN PARA EL PACIENTE", clinicalHeading: "Tu resumen de salud", followUpHeading: "Seguimiento sugerido",
-        clinicalDisclaimer: "Este es un resumen educativo de la información del expediente conectado, no un diagnóstico ni un plan de tratamiento. Un profesional de salud calificado debe interpretar los resultados en su contexto."
+        clinicalDisclaimer: "Este es un resumen educativo de la información del expediente conectado, no un diagnóstico ni un plan de tratamiento. Un profesional de salud calificado debe interpretar los resultados en su contexto.",
+        demoTitle: "¿Quieres ver cómo funciona LabZenvora?", demoNote: "El paciente de prueba conectado podría no tener resultados de laboratorio. Puedes cambiar a resultados ficticios de demostración, claramente identificados.", showDemo: "Ver resultados de demostración", showReal: "Volver al paciente de prueba", demoActive: "MODO DE DEMOSTRACIÓN — toda la información siguiente es ficticia y no está conectada a un paciente real.", demoPatient: "Paciente de demostración de LabZenvora", demoDisclaimer: "Datos ficticios solo para aprender. Estos valores son ejemplos inventados, no resultados médicos reales y no deben utilizarse para tomar decisiones médicas."
       }
     };
     const $ = id => document.getElementById(id);
@@ -526,6 +531,12 @@
     });
     applyLanguage();
 
+    document.getElementById("demo-toggle").addEventListener("click", function () {
+      usingDemo = !usingDemo;
+      summary = usingDemo ? makeDemoSummary() : connectedSummary;
+      showSummary(summary);
+    });
+
     FHIR.oauth2.ready()
       .then(loadSummary)
       .then(showSummary)
@@ -575,13 +586,34 @@
             results: rows[5].unavailable
           }
         };
+        connectedSummary = summary;
         return summary;
       });
     }
 
+    function makeDemoSummary() {
+      const patient = { resourceType:"Patient", id:"labzenvora-demo-patient", name:[{use:"official",text:"LabZenvora Demo Patient"}], birthDate:"1980-01-01", gender:"unknown" };
+      const makeObservation = (id, code, display, value, unit, low, high, flag, date) => ({
+        resourceType:"Observation", id, status:"final", category:[{coding:[{system:"http://terminology.hl7.org/CodeSystem/observation-category",code:"laboratory",display:"Laboratory"}]}],
+        code:{coding:[{system:"http://loinc.org",code,display}],text:display}, subject:{reference:"Patient/"+patient.id}, effectiveDateTime:date,
+        valueQuantity:{value,unit,system:"http://unitsofmeasure.org",code:unit},
+        referenceRange:[{low:{value:low,unit},high:{value:high,unit}}],
+        interpretation:[{coding:[{system:"http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation",code:flag}]}]
+      });
+      const results = [
+        makeObservation("demo-hemoglobin","718-7","Hemoglobin",11.2,"g/dL",12,16,"L","2026-11-18"),
+        makeObservation("demo-glucose","2345-7","Glucose",108,"mg/dL",70,99,"H","2026-11-18"),
+        makeObservation("demo-creatinine","2160-0","Creatinine",0.9,"mg/dL",0.6,1.2,"N","2026-11-18"),
+        makeObservation("demo-cholesterol","2093-3","Total cholesterol",185,"mg/dL",0,200,"N","2026-11-18"),
+        makeObservation("demo-hemoglobin-old","718-7","Hemoglobin",12.1,"g/dL",12,16,"N","2026-05-10"),
+        makeObservation("demo-glucose-old","2345-7","Glucose",96,"mg/dL",70,99,"N","2026-05-10")
+      ];
+      return { patient, problems:[{code:{text:"Example condition — for demonstration"}}], allergies:[], medications:[], immunizations:[], results, unavailable:{problems:false,allergies:false,medications:false,immunizations:false,results:false}, otherPartial:false, demo:true };
+    }
+
     function search(client, type, patientId) {
       var query = type + "?patient=" + encodeURIComponent(patientId);
-      if (type === "Observation") query += "&category=laboratory&_sort=-date&_count=100";
+      if (type === "Observation") query += "&_sort=-date&_count=100";
       else query += "&_count=20";
       return readPages(client, query, [], 0).then(function (items) { return { items: items, unavailable: false }; }).catch(function () { return { items: [], unavailable: true }; });
     }
@@ -604,6 +636,10 @@
         formatName(patient),
         patient.birthDate || t("notRecorded")
       ].join(" · ");
+      const demoBanner = document.querySelector(".result-note");
+      demoBanner.style.border = data.demo ? "2px solid #b66b12" : "";
+      document.getElementById("demo-status").textContent = data.demo ? t("demoActive") + " " + t("demoDisclaimer") : "";
+      document.getElementById("demo-toggle").textContent = data.demo ? t("showReal") : t("showDemo");
       fillList("problems", data.problems, function (item) { return codeText(item.code); }, data.unavailable.problems);
       fillList("allergies", data.allergies, function (item) { return codeText(item.code); }, data.unavailable.allergies);
       fillList("medications", data.medications, medicationName, data.unavailable.medications);
