@@ -283,9 +283,26 @@
       POS:[3,"Positive","Positivo"],NEG:[3,"Negative","Negativo"]
     };
     function interpretation(item) {
+      // Prefer the interpretation supplied by the laboratory.
       const coding = item.interpretation?.[0]?.coding?.[0];
       const known = Object.hasOwn(flags,coding?.code) ? flags[coding.code] : null;
-      return known ? [known[0],tr(known[1],known[2])] : [3,codeText(item.interpretation?.[0]) || tr("Interpretation unavailable","Interpretación no disponible")];
+      if (known) return [known[0],tr(known[1],known[2])];
+
+      // If no interpretation was supplied, use only this result's
+      // own laboratory reference range. Never invent a range.
+      const result = item.valueQuantity?.value;
+      const range = item.referenceRange?.[0];
+      if (!Number.isFinite(result) || !range) {
+        return [3,tr("Interpretation unavailable","Interpretación no disponible")];
+      }
+
+      const low = range.low?.value;
+      const high = range.high?.value;
+      if (Number.isFinite(low) && result < low) return [2,tr("Low","Bajo")];
+      if (Number.isFinite(high) && result > high) return [2,tr("High","Alto")];
+      if (Number.isFinite(low) || Number.isFinite(high)) return [1,tr("Normal","Normal")];
+
+      return [3,tr("Interpretation unavailable","Interpretación no disponible")];
     }
     function resultStatus(item) {
       const names = {final:"Final",preliminary:"Preliminar",amended:"Modificado",corrected:"Corregido",registered:"Registrado",unknown:"Desconocido"};
