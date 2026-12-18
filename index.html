@@ -311,6 +311,12 @@
       if (!Number.isFinite(result) || !range) {
         return [3,tr("Interpretation unavailable","Interpretación no disponible")];
       }
+      // Never compare a result with a reference range expressed in a different unit.
+      const resultUnit = item.valueQuantity?.code || item.valueQuantity?.unit || "";
+      const rangeUnit = range.low?.code || range.low?.unit || range.high?.code || range.high?.unit || "";
+      if (rangeUnit && resultUnit && rangeUnit !== resultUnit) {
+        return [3,tr("Interpretation unavailable","Interpretación no disponible")];
+      }
 
       const low = range.low?.value;
       const high = range.high?.value;
@@ -563,7 +569,7 @@
       make(box,"p",g.raw,"muted");
       make(box,"p",tr("Latest","Último")+" · "+formatResultDate(items[0])+" · "+summaryValue(items[0])+" · "+interpretation(items[0])[1],"result-current");
       if (g.info) make(box,"p",tr(g.info[4],g.info[5]));
-      make(box,"p",tr("Reference ranges vary by lab. Ask your care team what your results mean.","Los intervalos varían según el laboratorio. Consulta a tu equipo médico sobre tus resultados."),"result-note");
+      make(box,"p",tr("Laboratory-provided ranges are preferred. A standard range will only be used when verified for the test, unit, and patient context. Missing or unsuitable ranges are not guessed.","Se prefieren los rangos proporcionados por el laboratorio. Solo se utilizará un rango estándar cuando esté verificado para la prueba, la unidad y el contexto del paciente. No se inventan rangos faltantes o inadecuados."),"result-note");
       make(box,"h2",tr("Full history","Historial completo"));
       if (summaryValue(items[0])!==resultValue(items[0])) make(box,"p",tr("≈ means rounded. The tables show the original values.","≈ indica redondeo. Las tablas muestran los valores originales."),"muted");
       if (items.length>1) {
