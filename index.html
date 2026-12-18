@@ -228,7 +228,7 @@
         range: "Reference range", status: "Status", date: "Date", result: "Result",
         earlierOne: "View 1 earlier result", earlierMany: "View {count} earlier results",
         noEarlier: "No earlier result for this test was found.", notRecorded: "Date not recorded",
-        noValue: "Value not recorded", notProvided: "Not provided", notStated: "Not stated",
+        noValue: "Value not recorded", notProvided: "Not provided", notStated: "Not stated", rangeNotSupplied: "Not supplied by the laboratory", noVerifiedRange: "No verified standard range is available for this test and patient.", labRangeSource: "Laboratory-provided range",
         yes: "Yes", no: "No", graphLabel: "History graph for {test}", graphInsufficient: "A graph needs at least two numeric results.",
         clinicalEyebrow: "PATIENT-FRIENDLY OVERVIEW", clinicalHeading: "Your patient summary", followUpHeading: "Suggested follow-up",
         clinicalDisclaimer: "This is an educational summary of information in the connected record, not a diagnosis or a treatment plan. A qualified healthcare professional must interpret results in context.",
@@ -246,7 +246,7 @@
         range: "Rango de referencia", status: "Estado", date: "Fecha", result: "Resultado",
         earlierOne: "Ver 1 resultado anterior", earlierMany: "Ver {count} resultados anteriores",
         noEarlier: "No se encontraron resultados anteriores para esta prueba.", notRecorded: "Fecha no registrada",
-        noValue: "Valor no registrado", notProvided: "No indicado", notStated: "No especificado",
+        noValue: "Valor no registrado", notProvided: "No indicado", notStated: "No especificado", rangeNotSupplied: "El laboratorio no proporcionó el rango", noVerifiedRange: "No hay un rango estándar verificado para esta prueba y este paciente.", labRangeSource: "Rango proporcionado por el laboratorio",
         yes: "Sí", no: "No", graphLabel: "Gráfica histórica de {test}", graphInsufficient: "Se necesitan al menos dos resultados numéricos para crear una gráfica.",
         clinicalEyebrow: "RESUMEN PARA EL PACIENTE", clinicalHeading: "Tu resumen de salud", followUpHeading: "Seguimiento sugerido",
         clinicalDisclaimer: "Este es un resumen educativo de la información del expediente conectado, no un diagnóstico ni un plan de tratamiento. Un profesional de salud calificado debe interpretar los resultados en su contexto.",
@@ -883,15 +883,16 @@
 
     function referenceRange(item) {
       var range = (item.referenceRange || [])[0];
-      if (!range) return t("notProvided");
-      if (range.text) return range.text;
+      if (!range) return t("rangeNotSupplied") + ". " + t("noVerifiedRange");
+      if (range.text) return range.text + " (" + t("labRangeSource") + ")";
       var low = range.low && range.low.value != null ? displayNumber(range.low.value) : "";
       var high = range.high && range.high.value != null ? displayNumber(range.high.value) : "";
       var unit = displayUnit({unit:(range.low && range.low.unit) || (range.high && range.high.unit) || ""});
-      if (low !== "" && high !== "") return low + "–" + high + (unit ? " " + unit : "");
-      if (low !== "") return "≥ " + low + (unit ? " " + unit : "");
-      if (high !== "") return "≤ " + high + (unit ? " " + unit : "");
-      return t("notProvided");
+      var formatted = "";
+      if (low !== "" && high !== "") formatted = low + "–" + high + (unit ? " " + unit : "");
+      else if (low !== "") formatted = "≥ " + low + (unit ? " " + unit : "");
+      else if (high !== "") formatted = "≤ " + high + (unit ? " " + unit : "");
+      return formatted ? formatted + " (" + t("labRangeSource") + ")" : t("rangeNotSupplied") + ". " + t("noVerifiedRange");
     }
 
     function fillList(id, items, label, unavailable) {
