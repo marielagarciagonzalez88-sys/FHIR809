@@ -228,7 +228,7 @@
         range: "Reference range", status: "Status", date: "Date", result: "Result",
         earlierOne: "View 1 earlier result", earlierMany: "View {count} earlier results",
         noEarlier: "No earlier result for this test was found.", notRecorded: "Date not recorded",
-        noValue: "Value not recorded", notProvided: "Not provided", notStated: "Not stated", rangeNotSupplied: "Not supplied by the laboratory", noVerifiedRange: "No verified standard range is available for this test and patient.", labRangeSource: "Laboratory-provided range", standardRangeSource: "Verified standard adult range (RCPA)",
+        noValue: "Value not recorded", notProvided: "Not provided", notStated: "Not stated", rangeNotSupplied: "Not supplied by the laboratory", noVerifiedRange: "No verified standard range is available for this test and patient.", labRangeSource: "Laboratory-provided range", standardRangeSource: "U.S. laboratory reference range (UW Medicine)",
         yes: "Yes", no: "No", graphLabel: "History graph for {test}", graphInsufficient: "A graph needs at least two numeric results.",
         clinicalEyebrow: "PATIENT-FRIENDLY OVERVIEW", clinicalHeading: "Your patient summary", followUpHeading: "Suggested follow-up",
         clinicalDisclaimer: "This is an educational summary of information in the connected record, not a diagnosis or a treatment plan. A qualified healthcare professional must interpret results in context.",
@@ -246,7 +246,7 @@
         range: "Rango de referencia", status: "Estado", date: "Fecha", result: "Resultado",
         earlierOne: "Ver 1 resultado anterior", earlierMany: "Ver {count} resultados anteriores",
         noEarlier: "No se encontraron resultados anteriores para esta prueba.", notRecorded: "Fecha no registrada",
-        noValue: "Valor no registrado", notProvided: "No indicado", notStated: "No especificado", rangeNotSupplied: "El laboratorio no proporcionó el rango", noVerifiedRange: "No hay un rango estándar verificado para esta prueba y este paciente.", labRangeSource: "Rango proporcionado por el laboratorio", standardRangeSource: "Rango estándar verificado para adultos (RCPA)",
+        noValue: "Valor no registrado", notProvided: "No indicado", notStated: "No especificado", rangeNotSupplied: "El laboratorio no proporcionó el rango", noVerifiedRange: "No hay un rango estándar verificado para esta prueba y este paciente.", labRangeSource: "Rango proporcionado por el laboratorio", standardRangeSource: "Rango de laboratorio de EE. UU. (UW Medicine)",
         yes: "Sí", no: "No", graphLabel: "Gráfica histórica de {test}", graphInsufficient: "Se necesitan al menos dos resultados numéricos para crear una gráfica.",
         clinicalEyebrow: "RESUMEN PARA EL PACIENTE", clinicalHeading: "Tu resumen de salud", followUpHeading: "Seguimiento sugerido",
         clinicalDisclaimer: "Este es un resumen educativo de la información del expediente conectado, no un diagnóstico ni un plan de tratamiento. Un profesional de salud calificado debe interpretar los resultados en su contexto.",
@@ -892,9 +892,10 @@
       const laboratoryRange = (item.referenceRange || [])[0];
       if (laboratoryRange) return {range:laboratoryRange, source:"lab"};
 
-      // Limited fallback: adult MCH (LOINC 785-6), measured in pg.
-      // RCPA adult reference interval: 27-32 pg. Do not apply to children
-      // or when age, LOINC identity, or compatible units are unavailable.
+      // Limited U.S. fallback: adult MCH (LOINC 785-6), measured in pg.
+      // UW Medicine adult interval: 27.3-33.6 pg. This is one published
+      // U.S. laboratory interval, not a universal U.S. range. Do not apply
+      // to children or when age, LOINC identity, or compatible units are unavailable.
       const loincCode = (item.code?.coding || []).some(c =>
         c.system === "http://loinc.org" && c.code === "785-6");
       const birthDate = summary?.patient?.birthDate;
@@ -909,7 +910,7 @@
       const quantity = item.valueQuantity || {};
       const unit = quantity.code || quantity.unit || "";
       if (loincCode && age !== null && age >= 18 && unit === "pg") {
-        return {range:{low:{value:27,unit:"pg",code:"pg"},high:{value:32,unit:"pg",code:"pg"}},source:"standard"};
+        return {range:{low:{value:27.3,unit:"pg",code:"pg"},high:{value:33.6,unit:"pg",code:"pg"}},source:"standard"};
       }
       return null;
     }
