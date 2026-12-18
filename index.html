@@ -927,29 +927,48 @@
       const isMale = summary?.patient?.gender === "male";
       if (!isAdult) return null;
 
-      // Adult male CBC fallback intervals from the University of Iowa
-      // Pathology Handbook. These are used only for matching LOINC codes
-      // and compatible units; the performing laboratory's range takes priority.
-      const cbcRanges = {
-        "789-8": {unit:"10*6/uL",low:4.5,high:6.2,sex:"male"},
-        "718-7": {unit:"g/dL",low:13.2,high:17.7,sex:"male"},
+      // Verified adult fallback intervals from the University of Iowa
+      // Pathology Handbook. Laboratory-supplied ranges always take priority.
+      // Only apply when the patient was an adult on the test date and units match.
+      const adultRanges = {
+        // CBC
+        "789-8":  {unit:"10*6/uL",low:4.5,high:6.2,sex:"male"},
+        "718-7":  {unit:"g/dL",low:13.2,high:17.7,sex:"male"},
         "4544-3": {unit:"%",low:40,high:52,sex:"male"},
         "6690-2": {unit:"10*3/uL",low:3.7,high:10.5},
-        "777-3": {unit:"10*3/uL",low:150,high:400}
+        "777-3":  {unit:"10*3/uL",low:150,high:400},
+        "787-2":  {unit:"fL",low:82,high:99},
+        "786-4":  {unit:"g/dL",low:32,high:36},
+        "788-0":  {unit:"%",low:9,high:14.5},
+        "32623-1":{unit:"fL",low:9.4,high:12.3},
+        // Chemistry: plasma/serum analytes
+        "2951-2": {unit:"mmol/L",low:135,high:145},
+        "2823-3": {unit:"mmol/L",low:3.5,high:5.0},
+        "2075-0": {unit:"mmol/L",low:95,high:107},
+        "2028-9": {unit:"mmol/L",low:22,high:29},
+        "17861-6":{unit:"mg/dL",low:8.5,high:10.5},
+        "2160-0": {unit:"mg/dL",low:0.67,high:1.17,sex:"male"},
+        "1751-7": {unit:"g/dL",low:3.4,high:4.8},
+        "1742-6": {unit:"U/L",low:0,high:50,sex:"male"},
+        "1920-8": {unit:"U/L",low:0,high:50,sex:"male"},
+        "6768-6": {unit:"U/L",low:40,high:129},
+        "1975-2": {unit:"mg/dL",low:0,high:1.2}
       };
-      const cbcCode = (item.code?.coding || []).find(c =>
-        c.system === "http://loinc.org" && cbcRanges[c.code]);
-      if (cbcCode) {
-        const standard = cbcRanges[cbcCode.code];
-        const normalizedUnit = String(unit).replace(/\\s+/g,"").toLowerCase();
-        const expectedUnit = standard.unit.toLowerCase();
-        const compatibleUnits = {
+      const loincCode = (item.code?.coding || []).find(c =>
+        c.system === "http://loinc.org" && adultRanges[c.code]);
+      if (loincCode) {
+        const standard = adultRanges[loincCode.code];
+        const normalizedUnit = String(unit).replace(/\s+/g,"").toLowerCase();
+        const unitAliases = {
           "10*6/ul":["10*6/ul","10^6/ul","10*12/l","10^12/l","10*6/l","10^6/l"],
           "10*3/ul":["10*3/ul","10^3/ul","10*9/l","10^9/l"],
-          "g/dl":["g/dl"], "%":["%"]
+          "g/dl":["g/dl"], "%":["%"], "fL":["fl"], "u/l":["u/l","iu/l"],
+          "mmol/l":["mmol/l","meq/l"], "mg/dl":["mg/dl"]
         };
-        const allowed = compatibleUnits[expectedUnit] || [expectedUnit];
-        if ((!standard.sex || isMale) && allowed.includes(normalizedUnit)) {
+        const expectedUnit = standard.unit.toLowerCase();
+        const allowed = unitAliases[expectedUnit] || [expectedUnit];
+        if ((!standard.sex || (isMale && standard.sex === "male")) &&
+            allowed.includes(normalizedUnit)) {
           return {
             range:{
               low:{value:standard.low,unit:standard.unit,code:standard.unit},
@@ -961,7 +980,7 @@
         }
       }
 
-      // Retain the previously verified adult MCH fallback.
+      // Existing MCH fallback: UW Medicine adult interval, 27.3–33.6 pg.
       if (hasLoinc && age >= 18 && unit === "pg") {
         return {
           range:{low:{value:27.3,unit:"pg",code:"pg"},high:{value:33.6,unit:"pg",code:"pg"}},
