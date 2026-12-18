@@ -315,7 +315,21 @@
       // Never compare a result with a reference range expressed in a different unit.
       const resultUnit = item.valueQuantity?.code || item.valueQuantity?.unit || "";
       const rangeUnit = range.low?.code || range.low?.unit || range.high?.code || range.high?.unit || "";
-      if (rangeUnit && resultUnit && rangeUnit !== resultUnit) {
+      // Normalize common equivalent U.S. CBC unit spellings. For example,
+      // 10^9/L and 10^3/uL have the same numeric scale.
+      const canonicalUnit = value => {
+        const unit = String(value || "").replace(/\s+/g,"").toLowerCase();
+        const aliases = {
+          "10*3/ul":"count-10^3-per-ul", "10^3/ul":"count-10^3-per-ul",
+          "10*9/l":"count-10^3-per-ul", "10^9/l":"count-10^3-per-ul",
+          "10*6/ul":"count-10^6-per-ul", "10^6/ul":"count-10^6-per-ul",
+          "10*12/l":"count-10^6-per-ul", "10^12/l":"count-10^6-per-ul",
+          "10*6/l":"count-10^6-per-ul", "10^6/l":"count-10^6-per-ul",
+          "10*9/ul":"count-10^9-per-ul", "10^9/ul":"count-10^9-per-ul"
+        };
+        return aliases[unit] || unit;
+      };
+      if (rangeUnit && resultUnit && canonicalUnit(rangeUnit) !== canonicalUnit(resultUnit)) {
         return [3,tr("Interpretation unavailable","Interpretación no disponible")];
       }
 
