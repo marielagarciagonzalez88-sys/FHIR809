@@ -228,7 +228,7 @@
         range: "Reference range", status: "Status", date: "Date", result: "Result",
         earlierOne: "View 1 earlier result", earlierMany: "View {count} earlier results",
         noEarlier: "No earlier result for this test was found.", notRecorded: "Date not recorded",
-        noValue: "Value not recorded", notProvided: "Not provided", notStated: "Not stated", rangeNotSupplied: "Not supplied by the laboratory", noVerifiedRange: "No verified standard range is available for this test and patient.", labRangeSource: "Laboratory-provided range",
+        noValue: "Value not recorded", notProvided: "Not provided", notStated: "Not stated", rangeNotSupplied: "Not supplied by the laboratory", noVerifiedRange: "No verified standard range is available for this test and patient.", labRangeSource: "Laboratory-provided range", standardRangeSource: "Verified standard adult range (RCPA)",
         yes: "Yes", no: "No", graphLabel: "History graph for {test}", graphInsufficient: "A graph needs at least two numeric results.",
         clinicalEyebrow: "PATIENT-FRIENDLY OVERVIEW", clinicalHeading: "Your patient summary", followUpHeading: "Suggested follow-up",
         clinicalDisclaimer: "This is an educational summary of information in the connected record, not a diagnosis or a treatment plan. A qualified healthcare professional must interpret results in context.",
@@ -246,7 +246,7 @@
         range: "Rango de referencia", status: "Estado", date: "Fecha", result: "Resultado",
         earlierOne: "Ver 1 resultado anterior", earlierMany: "Ver {count} resultados anteriores",
         noEarlier: "No se encontraron resultados anteriores para esta prueba.", notRecorded: "Fecha no registrada",
-        noValue: "Valor no registrado", notProvided: "No indicado", notStated: "No especificado", rangeNotSupplied: "El laboratorio no proporcionó el rango", noVerifiedRange: "No hay un rango estándar verificado para esta prueba y este paciente.", labRangeSource: "Rango proporcionado por el laboratorio",
+        noValue: "Valor no registrado", notProvided: "No indicado", notStated: "No especificado", rangeNotSupplied: "El laboratorio no proporcionó el rango", noVerifiedRange: "No hay un rango estándar verificado para esta prueba y este paciente.", labRangeSource: "Rango proporcionado por el laboratorio", standardRangeSource: "Rango estándar verificado para adultos (RCPA)",
         yes: "Sí", no: "No", graphLabel: "Gráfica histórica de {test}", graphInsufficient: "Se necesitan al menos dos resultados numéricos para crear una gráfica.",
         clinicalEyebrow: "RESUMEN PARA EL PACIENTE", clinicalHeading: "Tu resumen de salud", followUpHeading: "Seguimiento sugerido",
         clinicalDisclaimer: "Este es un resumen educativo de la información del expediente conectado, no un diagnóstico ni un plan de tratamiento. Un profesional de salud calificado debe interpretar los resultados en su contexto.",
@@ -307,7 +307,8 @@
       // If no interpretation was supplied, use only this result's
       // own laboratory reference range. Never invent a range.
       const result = item.valueQuantity?.value;
-      const range = item.referenceRange?.[0];
+      const resolved = resolveReferenceRange(item);
+      const range = resolved && resolved.range;
       if (!Number.isFinite(result) || !range) {
         return [3,tr("Interpretation unavailable","Interpretación no disponible")];
       }
@@ -887,10 +888,38 @@
       return t("noValue");
     }
 
+    function resolveReferenceRange(item) {
+      const laboratoryRange = (item.referenceRange || [])[0];
+      if (laboratoryRange) return {range:laboratoryRange, source:"lab"};
+
+      // Limited fallback: adult MCH (LOINC 785-6), measured in pg.
+      // RCPA adult reference interval: 27-32 pg. Do not apply to children
+      // or when age, LOINC identity, or compatible units are unavailable.
+      const loincCode = (item.code?.coding || []).some(c =>
+        c.system === "http://loinc.org" && c.code === "785-6");
+      const birthDate = summary?.patient?.birthDate;
+      let age = null;
+      if (birthDate) {
+        const born = new Date(birthDate + "T00:00:00");
+        const now = new Date();
+        age = now.getFullYear() - born.getFullYear();
+        if (now.getMonth() < born.getMonth() ||
+            (now.getMonth() === born.getMonth() && now.getDate() < born.getDate())) age--;
+      }
+      const quantity = item.valueQuantity || {};
+      const unit = quantity.code || quantity.unit || "";
+      if (loincCode && age !== null && age >= 18 && unit === "pg") {
+        return {range:{low:{value:27,unit:"pg",code:"pg"},high:{value:32,unit:"pg",code:"pg"}},source:"standard"};
+      }
+      return null;
+    }
+
     function referenceRange(item) {
-      var range = (item.referenceRange || [])[0];
-      if (!range) return t("rangeNotSupplied") + ". " + t("noVerifiedRange");
-      if (range.text) return range.text + " (" + t("labRangeSource") + ")";
+      var resolved = resolveReferenceRange(item);
+      if (!resolved) return t("rangeNotSupplied") + ". " + t("noVerifiedRange");
+      var range = resolved.range;
+      var sourceLabel = resolved.source === "lab" ? t("labRangeSource") : t("standardRangeSource");
+      if (range.text) return range.text + " (" + sourceLabel + ")";
       var low = range.low && range.low.value != null ? displayNumber(range.low.value) : "";
       var high = range.high && range.high.value != null ? displayNumber(range.high.value) : "";
       var unit = displayUnit({unit:(range.low && range.low.unit) || (range.high && range.high.unit) || ""});
@@ -898,7 +927,7 @@
       if (low !== "" && high !== "") formatted = low + "–" + high + (unit ? " " + unit : "");
       else if (low !== "") formatted = "≥ " + low + (unit ? " " + unit : "");
       else if (high !== "") formatted = "≤ " + high + (unit ? " " + unit : "");
-      return formatted ? formatted + " (" + t("labRangeSource") + ")" : t("rangeNotSupplied") + ". " + t("noVerifiedRange");
+      return formatted ? formatted + " (" + sourceLabel + ")" : t("rangeNotSupplied") + ". " + t("noVerifiedRange");
     }
 
     function fillList(id, items, label, unavailable) {
