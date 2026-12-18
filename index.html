@@ -159,6 +159,15 @@
           <h2 data-i18n="immunizations">Immunizations</h2>
           <ul id="immunizations"></ul>
         </article>
+        <article class="record-card clinical-summary" style="grid-column:1/-1">
+          <p class="eyebrow" data-i18n="clinicalEyebrow">PATIENT-FRIENDLY OVERVIEW</p>
+          <h2 data-i18n="clinicalHeading">Your patient summary</h2>
+          <p id="clinical-intro" class="muted"></p>
+          <div id="clinical-highlights"></div>
+          <h3 data-i18n="followUpHeading">Suggested follow-up</h3>
+          <ul id="clinical-followup"></ul>
+          <p class="muted" data-i18n="clinicalDisclaimer">This is an educational summary of information in the connected record, not a diagnosis or a treatment plan. A qualified healthcare professional must interpret results in context.</p>
+        </article>
       </section>
 
       <section id="profile" class="surface share-panel" hidden>
@@ -595,7 +604,56 @@
       fillList("allergies", data.allergies, function (item) { return codeText(item.code); }, data.unavailable.allergies);
       fillList("medications", data.medications, medicationName, data.unavailable.medications);
       fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); }, data.unavailable.immunizations);
+      renderPatientSummary(data);
       groups=buildGroups(data.results); render();
+    }
+
+    // Build a plain-language overview from recorded FHIR resources.
+    // Lab flags are reported as supplied by the source system; this app does not diagnose.
+    function renderPatientSummary(data) {
+      const intro = $("clinical-intro");
+      const highlights = $("clinical-highlights");
+      const followup = $("clinical-followup");
+      highlights.replaceChildren();
+      followup.replaceChildren();
+      const tests = (data.results || []).filter(isLaboratoryObservation)
+        .filter(item => !["cancelled","entered-in-error"].includes(item.status));
+      const flagged = tests.filter(item => interpretation(item)[0] === 2);
+      const latestDate = tests.map(resultDate).filter(Boolean).sort().at(-1);
+      intro.textContent = tr(
+        "This overview brings together the laboratory results, health conditions, allergies, medicines, and immunizations available in this patient record. It includes " + tests.length + " laboratory observations; " + flagged.length + " are marked outside the reference status by the reporting system.",
+        "Este resumen reúne los resultados de laboratorio, problemas de salud, alergias, medicamentos y vacunas disponibles en este expediente. Incluye " + tests.length + " observaciones de laboratorio; el sistema que las informó marca " + flagged.length + " fuera del estado de referencia."
+      );
+      const summaryList = make(highlights,"ul");
+      [
+        tr("Laboratory observations: ","Observaciones de laboratorio: ")+tests.length,
+        tr("Results flagged by the laboratory: ","Resultados señalados por el laboratorio: ")+flagged.length,
+        tr("Recorded health conditions: ","Problemas de salud registrados: ")+data.problems.length,
+        tr("Recorded allergies: ","Alergias registradas: ")+data.allergies.length,
+        tr("Medication requests: ","Solicitudes de medicamentos: ")+data.medications.length,
+        tr("Immunizations: ","Vacunas registradas: ")+data.immunizations.length
+      ].forEach(value=>make(summaryList,"li",value));
+      if (latestDate) make(highlights,"p",tr("Most recent laboratory date: ","Fecha de laboratorio más reciente: ")+new Date(latestDate.slice(0,10)+"T12:00:00").toLocaleDateString(language==="es"?"es":"en-US"),"muted");
+      if (flagged.length) {
+        make(highlights,"h3",tr("Results to review with your care team","Resultados para revisar con tu equipo de salud"));
+        const list=make(highlights,"ul");
+        flagged.slice(0,12).forEach(item=>{
+          make(list,"li",(codeText(item.code)||tr("Unnamed test","Prueba sin nombre"))+": "+resultValue(item)+" — "+interpretation(item)[1]+(resultDate(item)?" ("+formatResultDate(item)+")":""));
+        });
+        if (flagged.length>12) make(highlights,"p",tr("Showing 12 of ","Se muestran 12 de ")+flagged.length,"muted");
+      } else {
+        make(highlights,"p",tr("No laboratory observations are currently marked high, low, or abnormal in the records loaded. This does not mean every result is necessarily normal.","Ninguna observación de laboratorio cargada aparece marcada como alta, baja o anormal. Esto no significa que todos los resultados sean necesariamente normales."),"muted");
+      }
+      const suggestions = [
+        tr("Review any flagged results with your healthcare professional, including the value, unit, reference range, and date.","Revisa los resultados señalados con un profesional de salud, incluidos el valor, la unidad, el rango de referencia y la fecha."),
+        tr("Ask whether any test should be repeated or monitored; do not change medicines or treatment based only on this app.","Pregunta si alguna prueba debe repetirse o vigilarse; no cambies medicamentos ni tratamientos basándote únicamente en esta aplicación."),
+        tr("Confirm that the listed conditions, allergies, and medicines are current and complete.","Confirma que los problemas de salud, alergias y medicamentos enumerados estén actualizados y completos.")
+      ];
+      if (data.unavailable.problems || data.unavailable.allergies || data.unavailable.medications || data.unavailable.immunizations || data.unavailable.results || data.otherPartial || data.results.partial) {
+        suggestions.push(tr("Some record sections could not be loaded or may be incomplete. Check the source health record before relying on this summary.","Algunas secciones no se pudieron cargar o podrían estar incompletas. Verifica el expediente médico original antes de confiar en este resumen."));
+      }
+      if (!flagged.length) suggestions.push(tr("Continue routine follow-up as advised by your care team; laboratory results must be interpreted alongside symptoms and medical history.","Continúa con el seguimiento habitual indicado por tu equipo de salud; los resultados deben interpretarse junto con los síntomas y el historial médico."));
+      suggestions.forEach(value=>make(followup,"li",value));
     }
 
     function drawHistoryChart(label, items) {
