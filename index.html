@@ -325,7 +325,32 @@
       return (language === "es" && names[item.status]) || item.status || t("notStated");
     }
     const timestamp = item => Date.parse(resultDate(item));
+    // Use the laboratory's display unit when available; UCUM code is a fallback.
     const unitOf = item => item.valueQuantity?.code || item.valueQuantity?.unit || "";
+    function displayUnit(quantity) {
+      const raw = quantity?.unit || quantity?.code || "";
+      const readable = {
+        "10*6/uL": "×10⁶/µL",
+        "10^6/uL": "×10⁶/µL",
+        "10*3/uL": "×10³/µL",
+        "10^3/uL": "×10³/µL",
+        "10*6/L": "×10⁶/L",
+        "10*9/L": "×10⁹/L",
+        "10^9/L": "×10⁹/L",
+        "uL": "µL",
+        "mg/dL": "mg/dL",
+        "g/dL": "g/dL",
+        "mmol/L": "mmol/L"
+      };
+      return readable[raw] || raw;
+    }
+    function displayNumber(value) {
+      if (!Number.isFinite(Number(value))) return String(value);
+      return new Intl.NumberFormat(language === "es" ? "es" : "en-US", {
+        maximumFractionDigits: 2,
+        useGrouping: false
+      }).format(Number(value));
+    }
     function buildGroups(items) {
       const groups = new Map();
       items.filter(isLaboratoryObservation).forEach((item,i)=>{
@@ -845,7 +870,10 @@
 
     function resultValue(item) {
       var quantity = item.valueQuantity;
-      if (quantity && quantity.value != null) return (quantity.comparator || "") + quantity.value + " " + (quantity.unit || quantity.code || "");
+      if (quantity && quantity.value != null) {
+        const unit = displayUnit(quantity);
+        return (quantity.comparator || "") + displayNumber(quantity.value) + (unit ? " " + unit : "");
+      }
       if (item.valueString) return item.valueString;
       if (item.valueCodeableConcept) return codeText(item.valueCodeableConcept);
       if (item.valueBoolean != null) return item.valueBoolean ? t("yes") : t("no");
@@ -857,9 +885,9 @@
       var range = (item.referenceRange || [])[0];
       if (!range) return t("notProvided");
       if (range.text) return range.text;
-      var low = range.low && range.low.value != null ? range.low.value : "";
-      var high = range.high && range.high.value != null ? range.high.value : "";
-      var unit = (range.low && range.low.unit) || (range.high && range.high.unit) || "";
+      var low = range.low && range.low.value != null ? displayNumber(range.low.value) : "";
+      var high = range.high && range.high.value != null ? displayNumber(range.high.value) : "";
+      var unit = displayUnit({unit:(range.low && range.low.unit) || (range.high && range.high.unit) || ""});
       if (low !== "" && high !== "") return low + "–" + high + (unit ? " " + unit : "");
       if (low !== "") return "≥ " + low + (unit ? " " + unit : "");
       if (high !== "") return "≤ " + high + (unit ? " " + unit : "");
