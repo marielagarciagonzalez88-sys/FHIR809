@@ -116,6 +116,22 @@
       .surface{padding:0;border:none}
       tr,svg{break-inside:avoid}
     }
+    .home-welcome{padding:1.5rem;border-radius:1rem;background:linear-gradient(120deg,#e1f3ed,#f7fbf9);border:1px solid var(--line);margin-bottom:1rem}
+    .home-welcome h2{font-size:clamp(1.35rem,3vw,1.8rem);margin:.25rem 0 .55rem}
+    .home-welcome p:last-child{max-width:48rem;margin-bottom:0;color:var(--muted)}
+    .home-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem;margin:1rem 0 1.5rem}
+    .home-stat{padding:1rem 1.15rem;background:white;border:1px solid var(--line);border-radius:.9rem}
+    .home-stat strong{display:block;font-size:1.8rem;line-height:1.2;color:var(--teal-dark)}
+    .home-stat span{color:var(--muted);font-size:.9rem}
+    .home-shortcuts{margin:1.5rem 0}
+    .home-shortcut-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.8rem}
+    button.home-shortcut{display:flex;flex-direction:column;align-items:flex-start;gap:.55rem;text-align:left;color:var(--ink);background:white;border:1px solid var(--line);border-radius:.9rem;padding:1rem;min-height:150px}
+    button.home-shortcut:hover{background:#f3faf7;border-color:var(--teal)}
+    .home-shortcut strong{font-size:1rem}
+    .home-shortcut span{font-size:.9rem;color:var(--muted);font-weight:400}
+    .home-shortcut .home-shortcut-link{margin-top:auto;color:var(--teal);font-weight:700}
+    .home-update{display:flex;align-items:center;flex-wrap:wrap;gap:.8rem;margin:1rem 0 1.5rem}
+    @media(max-width:760px){.home-stats,.home-shortcut-grid{grid-template-columns:1fr}.home-stat{display:flex;align-items:center;justify-content:space-between;gap:1rem}.home-stat strong{font-size:1.5rem}}
     .panel{margin:1.25rem 0}
     .panel h3{display:flex;align-items:center;justify-content:space-between;gap:.6rem;background:var(--mint);color:var(--teal-dark);padding:.8rem 1rem;border-radius:.7rem;margin:0 0 .3rem}
     .panel h3 span{background:white;border-radius:1rem;padding:.1rem .65rem;font-size:.88rem}
@@ -391,7 +407,7 @@
         const b=action(nav,title,()=>navigate(i));
         if (i===page) b.setAttribute("aria-current","page");
       });
-      $("heading").textContent=selected ? label(selected) : page ? titles()[page] : tr("Your lab results","Tus resultados");
+      $("heading").textContent=selected ? label(selected) : page ? titles()[page] : tr("Your health at a glance","Tu salud de un vistazo");
       $("health").hidden=page!==3;
       $("profile").hidden=page!==4;
       box.replaceChildren();
@@ -400,7 +416,31 @@
       $("warning").hidden=!$("warning").textContent;
       if (page>=3) return;
       if (!page && !selected) {
-        const updates=make(box,"div",null,"bar");
+        const welcome=make(box,"section",null,"home-welcome");
+        make(welcome,"p",tr("WELCOME TO LABZENVORA","BIENVENIDO A LABZENVORA"),"eyebrow");
+        make(welcome,"h2",tr("Your health information, in one clear place.","Tu información de salud, en un solo lugar."));
+        make(welcome,"p",tr("Review the laboratory results shared by your connected health record. You are in control of what you explore.","Consulta los resultados de laboratorio de tu expediente médico conectado. Explora la información a tu ritmo."));
+        const summaryCards=make(box,"div",null,"home-stats");
+        const latestCount=groups.length;
+        const repeatedCount=groups.filter(g=>g.items.length>1).length;
+        const flaggedCount=groups.filter(g=>interpretation(g.items[0])[0]===2).length;
+        [[latestCount,tr("Tests available","Pruebas disponibles")],[repeatedCount,tr("With history","Con historial")],[flaggedCount,tr("Flagged by lab","Señaladas por el laboratorio")]].forEach(([value,label])=>{
+          const card=make(summaryCards,"article",null,"home-stat");
+          make(card,"strong",value);
+          make(card,"span",label);
+        });
+        const shortcuts=make(box,"div",null,"home-shortcuts");
+        make(shortcuts,"h2",tr("What would you like to do?","¿Qué te gustaría hacer?"));
+        const shortcutGrid=make(shortcuts,"div",null,"home-shortcut-grid");
+        [[tr("See my results","Ver mis resultados"),tr("Browse laboratory tests and details.","Consulta tus pruebas y sus detalles."),1],
+         [tr("Explore my trends","Explorar mis tendencias"),tr("Compare tests when earlier results are available.","Compara pruebas cuando existan resultados anteriores."),2],
+         [tr("View my health summary","Ver mi resumen de salud"),tr("Review health information in this record.","Consulta la información de salud de este expediente."),3]].forEach(([title,description,target])=>{
+          const card=action(shortcutGrid,"",()=>navigate(target),"home-shortcut");
+          make(card,"strong",title);
+          make(card,"span",description);
+          make(card,"span",tr("Open section →","Abrir sección →"),"home-shortcut-link");
+        });
+        const updates=make(box,"div",null,"home-update");
         action(updates,checking?tr("Checking…","Buscando…"):tr("Check for new results","Buscar resultados nuevos"),checkResults).disabled=checking;
         const notice=make(updates,"span",null,"muted");
         notice.setAttribute("role","status");
