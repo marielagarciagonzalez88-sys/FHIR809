@@ -981,7 +981,9 @@
           ? tr("Mayo Clinic Laboratories reference interval","Intervalo de referencia de Mayo Clinic Laboratories")
           : resolved.sourceName?.startsWith("UW Medicine")
             ? tr("UW Medicine reference interval","Intervalo de referencia de UW Medicine")
-            : t("standardRangeSource");
+            : resolved.sourceName?.startsWith("University of Iowa")
+              ? tr("University of Iowa reference interval","Intervalo de referencia de University of Iowa")
+              : t("standardRangeSource");
       }
       if (range.text) return range.text + " (" + sourceLabel + ")";
       var low = range.low && range.low.value != null ? displayNumber(range.low.value) : "";
