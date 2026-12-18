@@ -965,7 +965,14 @@
       var resolved = resolveReferenceRange(item);
       if (!resolved) return t("rangeNotSupplied") + ". " + t("noVerifiedRange");
       var range = resolved.range;
-      var sourceLabel = resolved.source === "lab" ? t("labRangeSource") : (resolved.sourceName || t("standardRangeSource"));
+      var sourceLabel = t("labRangeSource");
+      if (resolved.source !== "lab") {
+        sourceLabel = resolved.sourceName?.startsWith("Mayo Clinic")
+          ? tr("Mayo Clinic Laboratories reference interval","Intervalo de referencia de Mayo Clinic Laboratories")
+          : resolved.sourceName?.startsWith("UW Medicine")
+            ? tr("UW Medicine reference interval","Intervalo de referencia de UW Medicine")
+            : t("standardRangeSource");
+      }
       if (range.text) return range.text + " (" + sourceLabel + ")";
       var low = range.low && range.low.value != null ? displayNumber(range.low.value) : "";
       var high = range.high && range.high.value != null ? displayNumber(range.high.value) : "";
