@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>LabZenvora | Results and history</title>
   <script src="https://cdn.jsdelivr.net/npm/fhirclient@3.0.1/bundle/fhir-client.js"></script>
+  <script src="./fhir-validation.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
     :root { color-scheme: light; --ink:#183b3a; --teal:#087e75; --teal-dark:#06665f; --mint:#e9f5f1; --paper:#fff; --line:#d5e5df; --muted:#58706c; --page:#f3f8f6; }
@@ -539,7 +540,11 @@
       activeClient=client;
       var id = client.patient.id;
       return Promise.all([
-        client.patient.read(),
+        client.patient.read().then(patient => {
+          const checked = FHIRValidation.validateResource(patient, "Patient");
+          if (!checked.valid) throw new Error("Invalid Patient resource: " + checked.errors.join("; "));
+          return patient;
+        }),
         search(client, "Condition", id),
         search(client, "AllergyIntolerance", id),
         search(client, "MedicationRequest", id),
@@ -576,7 +581,9 @@
     function readPages(client, url, collected, pageCount) {
       if (!url || pageCount >= 5) { collected.partial=true; return Promise.resolve(collected); }
       return client.request(url).then(function (bundle) {
-        var rows = ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
+        var checked = FHIRValidation.validateBundle(bundle);
+        if (!checked.valid) throw new Error("Invalid FHIR Bundle: " + checked.errors.join("; "));
+        var rows = bundle.entry.map(function (entry) { return entry.resource; }).filter(Boolean);
         var all = collected.concat(rows);
         var next = ((bundle && bundle.link) || []).filter(function (link) { return link.relation === "next"; })[0];
         return next ? readPages(client, next.url, all, pageCount + 1).catch(function () { all.partial=true; return all; }) : all;
@@ -823,58 +830,7 @@
     }
 
     function ipsBundle(data) {
-      var patient = data.patient;
-      var entries = [entry(patient)];
-      var problems = data.problems.map(entry);
-      var allergies = data.allergies.map(entry);
-      var medications = data.medications.map(entry);
-      var immunizations = data.immunizations.map(entry);
-      var results = data.results.map(entry);
-      entries = entries.concat(problems, allergies, medications, immunizations, results);
-
-      var composition = {
-        resourceType: "Composition",
-        status: "final",
-        type: loinc("60591-5", "Patient summary Document"),
-        subject: { reference: "urn:uuid:" + patient.id },
-        date: new Date().toISOString(),
-        title: "International Patient Summary",
-        author: [{ display: "SMART Patient App" }],
-        section: [
-          section("Problems", "11450-4", problems),
-          section("Allergies and intolerances", "48765-2", allergies),
-          section("Medications", "10160-0", medications),
-          section("Immunizations", "11369-6", immunizations),
-          section("Results", "30954-2", results)
-        ]
-      };
-      entries.unshift(entry(composition));
-
-      return {
-        resourceType: "Bundle",
-        type: "document",
-        timestamp: new Date().toISOString(),
-        entry: entries
-      };
-    }
-
-    function entry(resource) {
-      if (!resource.id) resource.id = crypto.randomUUID();
-      return { fullUrl: "urn:uuid:" + resource.id, resource: resource };
-    }
-
-    function section(title, code, entries) {
-      var section = { title: title, code: loinc(code, title) };
-      if (entries.length) {
-        section.entry = entries.map(function (item) { return { reference: item.fullUrl }; });
-      } else {
-        section.emptyReason = { text: "No information available" };
-      }
-      return section;
-    }
-
-    function loinc(code, display) {
-      return { coding: [{ system: "http://loinc.org", code: code, display: display }] };
+      return FHIRValidation.buildIpsBundle(data);
     }
 
     function codeText(codeable) {
