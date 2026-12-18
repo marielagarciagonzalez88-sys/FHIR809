@@ -2,81 +2,99 @@
 
 **Your results. Your health. Your clarity.**
 
-LabZenvora is a patient-facing, bilingual SMART on FHIR R4 educational prototype. It connects to a synthetic patient in the SMART Health IT sandbox, displays patient-linked health information, and plots laboratory result history. It is a static GitHub Pages app with no backend or build step.
+LabZenvora is a bilingual (English/Spanish), patient-facing SMART on FHIR R4 educational prototype. It connects to a synthetic patient in the SMART Health IT sandbox and presents laboratory results and other patient-linked health information in a patient-friendly dashboard.
 
-> **Educational use only.** Use synthetic sandbox data. This app does not diagnose or replace advice from a care team. Laboratory Observations are not complete DiagnosticReport documents.
+**Live app:** https://marielagarciagonzalez88-sys.github.io/FHIR809/
 
-## What the app does
+> **Educational prototype only.** Use synthetic sandbox data. LabZenvora does not diagnose, recommend treatment, or replace advice from a healthcare professional. Always review laboratory results with your care team.
 
-1. Starts a SMART patient-standalone authorization flow.
-2. Reads the signed-in patient and patient-linked Conditions, AllergyIntolerances, MedicationRequests, Immunizations, and laboratory-category Observations.
-3. Shows the latest lab result for each test and a line graph of numeric results over time. Earlier values, dates, reference ranges, and statuses are available in a table.
-4. Groups other patient information into separate sections and supports English and Spanish.
-5. Shows a different message when a resource request fails than when the server successfully returns no records.
+## Current app features
 
-Graphs use numeric `Observation.valueQuantity` values. Results without numeric quantities remain readable in the history table but cannot be plotted. The app presents values and reference ranges as returned by the server; it does not assign a diagnosis.
+### Patient dashboard
+- Welcome screen with a quick overview of available laboratory tests.
+- Summary counts for tests, tests with history, and results flagged by the source laboratory.
+- Shortcuts to results, trends, and the health summary.
+- Refresh action to check for new or updated laboratory observations.
 
-## Run the app
+### Laboratory results
+- Shows the latest result for each test and unit.
+- Groups tests into Complete Blood Count (CBC), Comprehensive Metabolic Panel (CMP), Lipid Profile, and Other Tests.
+- Displays the result value, unit, date, reference range, interpretation, and result status when those details are available.
+- Includes search by test name or LOINC code.
+- Provides filters for test group, date, interpretation, and favorites.
+- Shows a detailed view with the full measurement history and a comparison table.
+- Displays a history graph when at least two dated numeric results with comparable units are available.
+- Includes print / Save PDF support.
 
-Open the GitHub Pages site:
+### Reference ranges and interpretation
+- A reference range supplied with the individual FHIR Observation is preferred.
+- The app does **not** invent a missing reference range or assume that one generic range applies to every patient.
+- When the laboratory supplies an interpretation flag, such as normal, high, low, or abnormal, the app displays that flag.
+- If no laboratory interpretation is supplied, the app compares a numeric result only with that Observation's own reference range, and only when the units are compatible.
+- If the result or a suitable reference range is missing, or the units do not match, the app displays **Interpretation unavailable**.
+- A result marked high or low is not a diagnosis. Clinical meaning depends on the patient's history and the laboratory's methods and reference interval.
 
-<https://marielagarciagonzalez88-sys.github.io/FHIR809/>
+### Patient health summary
+- Shows recorded conditions, allergies, medication requests, and immunizations.
+- Provides a plain-language overview of the information available in the connected patient record.
+- Highlights laboratory results flagged by the reporting system and suggests discussing them with a healthcare professional.
+- Clearly distinguishes a successful search with no records from a failed request.
+- Does not treat an empty allergy list as proof that the patient has no allergies.
 
-Choose **Sign in** and select a synthetic patient in the SMART Health IT R4 sandbox. The sandbox returns the browser to `index.html`. The language selection is saved in the browser and is shared with the sign-in page.
+### Language and sharing
+- English and Spanish interface.
+- Language choice is saved in the browser.
+- Optional SMART Health Link feature creates an encrypted summary and uploads it to the public SHL demo server.
+- A QR code and shareable link are provided after creation.
 
-The repository uses static HTML, CSS, and JavaScript. There is no install or build command. To host a fork, enable GitHub Pages for its deployment branch and update the repository URL as needed.
+## Try the app
 
-## SMART launch and FHIR requests
+1. Open the [LabZenvora live app](https://marielagarciagonzalez88-sys.github.io/FHIR809/).
+2. Select **Sign in**.
+3. Sign in using a synthetic patient in the SMART Health IT R4 sandbox.
+4. Review the dashboard, open **My results**, and select a test to see its details and history.
+5. Use the language button to switch between English and Spanish.
 
-`launch.html` calls `FHIR.oauth2.authorize` with the public sandbox client ID, the app's `index.html` redirect, and patient read scopes. The encoded sandbox simulator options select R4 and patient-standalone launch mode. The requested scopes are:
+The app is designed for synthetic demonstration data. Do not use real patient information in this public prototype.
 
-- `launch/patient`, `openid`, `fhirUser`
-- `patient/Patient.read`
-- `patient/Condition.read`
-- `patient/AllergyIntolerance.read`
-- `patient/MedicationRequest.read`
-- `patient/Immunization.read`
-- `patient/Observation.read`
+## SMART on FHIR and data access
 
-After authorization, `FHIR.oauth2.ready()` restores the SMART client. The app reads the patient with `client.patient.read()` and uses `client.patient.id` as the patient context for each search:
+The app uses SMART on FHIR R4 patient-standalone launch. After authorization, it restores the SMART client, reads the signed-in patient, and searches for resources in that patient's context.
 
-| FHIR resource | Search used | Where it appears |
-| --- | --- | --- |
-| Patient | SMART patient context | Patient overview |
-| Condition | `Condition?patient={id}` | Problems |
-| AllergyIntolerance | `AllergyIntolerance?patient={id}` | Allergies |
-| MedicationRequest | `MedicationRequest?patient={id}` | Medications |
-| Immunization | `Immunization?patient={id}` | Immunizations |
-| Observation | `Observation?patient={id}&category=laboratory&_sort=-date` | Latest results and history |
+| FHIR resource | Purpose in the app |
+| --- | --- |
+| Patient | Patient identity and birth date |
+| Observation | Laboratory results and measurement history |
+| Condition | Recorded health conditions |
+| AllergyIntolerance | Recorded allergies |
+| MedicationRequest | Medication requests |
+| Immunization | Immunization records |
 
-FHIR search responses are Bundles. The app reads each Bundle's `entry[].resource` values and follows available `next` links for result history. FHIR data is read in the signed-in patient's context.
+Laboratory observations are requested using the laboratory category and sorted by date. The app reads FHIR Bundle entries and follows available pagination links, with a bounded number of pages.
 
-## Missing data and errors
+The launch page requests patient-context read access for the resources above, along with the standard SMART launch identity scopes. The app does not create or modify clinical records.
 
-An empty successful search displays **“No information recorded.”** A failed search displays **“Could not load this information. Please try again later.”** The same distinction is used for laboratory results and is translated into Spanish. An empty allergy list is never labeled “no known allergies.” Missing reference ranges and result statuses are labeled as not provided or not stated.
+## Reference range limitations
 
-## Changes from the starter app
+Reference intervals vary by laboratory, method, units, age, sex, and other clinical factors. LabZenvora therefore prioritizes the reference range included in each laboratory Observation. If a suitable range is not present, the app avoids guessing and may show **Not provided** or **Interpretation unavailable**.
 
-The app was expanded into a patient results dashboard:
+The current app does not claim to provide a comprehensive set of U.S. standard reference ranges for every test. Some clinical measures (for example, cholesterol, HbA1c, and eGFR) may require clinical decision thresholds or additional context rather than a single general reference interval.
 
-- Added a numeric result-history graph for each test with multiple results, plus a table of earlier records.
-- Added an English/Spanish switch that also works on the sign-in page.
-- Reorganized the dashboard so lab results are prominent and supporting health information is grouped into clear cards.
-- Distinguished empty FHIR results from failed requests.
+## Run and host the project
 
-These changes help patients compare values over time and make the information easier to scan. They do not change the underlying FHIR values or claim to interpret them.
+This is a static HTML, CSS, and JavaScript project. There is no package installation or build step.
 
-## Source map
-
-- `launch.html`: SMART OAuth authorization, sandbox settings, scopes, and redirect.
-- `index.html`: patient-context FHIR requests, JSON Bundle handling, bilingual dashboard, history chart, and optional encrypted health link.
+- `index.html`: patient dashboard, FHIR data display, laboratory result details, history charts, interpretation, bilingual interface, and optional sharing.
+- `launch.html`: SMART authorization and sandbox launch configuration.
 - `health.html`: static hosting check.
-- `DEMO.md`: concise recording walkthrough showing the launch, requests, feature, and code changes.
+- `DEMO.md`: demonstration walkthrough.
 
-## Optional sharing
+To host a fork, enable GitHub Pages for the repository's deployment branch and update the SMART redirect URL and hosting configuration for that fork.
 
-The **Create health link** feature encrypts the summary in the browser and uploads the encrypted file to the public SHL demo service. Anyone who obtains the link/key can decrypt it; the static app cannot enforce revocation or expiry. Use synthetic data only. Interoperability of the generated IPS/SHL is not validated. Sharing is optional and is not required for the app's core lab-history feature.
+## Optional SMART Health Link sharing
 
-## Requirement walkthrough
+The optional sharing feature encrypts a patient summary in the browser and uploads the encrypted content to the public SHL demo service. Anyone who obtains the required link and key may be able to read the summary. The static prototype cannot guarantee revocation or expiry. Use synthetic data only. Interoperability and clinical suitability of the generated summary have not been independently validated.
 
-The app demonstrates SMART launch, scoped patient-context FHIR reads, a meaningful use of the returned data (lab history visualization), a substantive change to the starter app, and explicit handling of missing information. See `DEMO.md` for an order to show those pieces and explain why the graph and dashboard were added.
+## Project purpose
+
+LabZenvora demonstrates how SMART on FHIR can make patient-authorized health information easier to explore. Its current focus is a clear patient dashboard, laboratory result history, cautious display of laboratory-provided interpretation and reference range information, and transparent handling of missing data.
