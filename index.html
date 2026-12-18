@@ -892,74 +892,31 @@
       const laboratoryRange = (item.referenceRange || [])[0];
       if (laboratoryRange) return {range:laboratoryRange, source:"lab"};
 
-      // Conservative U.S. adult fallback library. Sources are named below.
-      // Ranges are used only for an exact LOINC + UCUM unit + age/sex match.
-      // They are examples from specific U.S. laboratories, not national
-      // universal ranges. Laboratory-provided ranges always take priority.
-      const loinc = (item.code?.coding || []).find(c =>
-        c.system === "http://loinc.org" && c.code)?.code;
-      const q = item.valueQuantity || {};
-      const unit = q.code || q.unit || "";
-      const patient = summary?.patient || {};
-      const gender = patient.gender;
-      const effective = resultDate(item) || new Date().toISOString();
-      const birthDate = patient.birthDate;
+      // Keep the previously tested, narrowly scoped adult MCH fallback only.
+      // UW Medicine adult interval: 27.3-33.6 pg.
+      const hasLoinc = (item.code?.coding || []).some(c =>
+        c.system === "http://loinc.org" && c.code === "785-6");
+      const birthDate = summary?.patient?.birthDate;
       let age = null;
       if (birthDate) {
         const born = new Date(birthDate + "T00:00:00");
-        const at = new Date(effective);
+        const at = new Date(resultDate(item) || new Date().toISOString());
         if (!Number.isNaN(born.getTime()) && !Number.isNaN(at.getTime())) {
           age = at.getFullYear() - born.getFullYear();
           if (at.getMonth() < born.getMonth() ||
               (at.getMonth() === born.getMonth() && at.getDate() < born.getDate())) age--;
         }
       }
-      if (age === null || age < 18) return null;
-
-      // Each entry: LOINC, accepted UCUM/display units, male low/high,
-      // female low/high, source. A null sex-specific interval means no
-      // fallback is offered when the patient's administrative gender is unknown.
-      const rules = {
-        // Mayo Clinic Laboratories adult CBC intervals
-        "789-8":  {units:["10*6/uL","10^6/uL","10*12/L","10^12/L","M/uL"], m:[4.35,5.65], f:[3.92,5.13], source:"Mayo Clinic Laboratories CBC"},
-        "718-7":  {units:["g/dL"], m:[13.2,16.6], f:[11.6,15.0], source:"Mayo Clinic Laboratories CBC"},
-        "4544-3": {units:["%"], m:[38.3,48.6], f:[35.5,44.9], source:"Mayo Clinic Laboratories CBC"},
-        "6690-2": {units:["10*3/uL","10^3/uL","10*9/L","10^9/L","K/uL"], both:[3.4,9.6], source:"Mayo Clinic Laboratories CBC"},
-        "777-3":  {units:["10*3/uL","10^3/uL","10*9/L","10^9/L","K/uL"], m:[135,317], f:[157,371], source:"Mayo Clinic Laboratories CBC"},
-        "787-2":  {units:["fL"], both:[78.2,97.9], source:"Mayo Clinic Laboratories CBC"},
-        "785-6":  {units:["pg"], both:[27.3,33.6], source:"UW Medicine MCH"},
-        "786-4":  {units:["g/dL"], both:[32.2,36.5], source:"UW Medicine MCHC"},
-        "788-0":  {units:["%"], m:[11.8,14.5], f:[12.2,16.1], source:"Mayo Clinic Laboratories CBC"},
-
-        // Mayo Clinic Laboratories adult comprehensive metabolic panel
-        "2951-2": {units:["mmol/L"], both:[135,145], source:"Mayo Clinic Laboratories CMP"},
-        "2823-3": {units:["mmol/L"], both:[3.6,5.2], source:"Mayo Clinic Laboratories CMP"},
-        "2075-0": {units:["mmol/L"], both:[98,107], source:"Mayo Clinic Laboratories CMP"},
-        "1963-8": {units:["mmol/L"], both:[22,29], source:"Mayo Clinic Laboratories CMP"},
-        "3094-0": {units:["mg/dL"], m:[8,24], f:[6,21], source:"Mayo Clinic Laboratories CMP"},
-        "2160-0": {units:["mg/dL"], m:[0.74,1.35], f:[0.59,1.04], source:"Mayo Clinic Laboratories CMP"},
-        "17861-6": {units:["mg/dL"], ageBands:[[18,59,8.6,10.0],[60,90,8.8,10.2],[91,120,8.2,9.6]], source:"Mayo Clinic Laboratories CMP"},
-        "2345-7": {units:["mg/dL"], both:[70,140], source:"Mayo Clinic Laboratories CMP (random glucose)"},
-        "2885-2": {units:["g/dL"], both:[6.3,7.9], source:"Mayo Clinic Laboratories CMP"},
-        "1751-7": {units:["g/dL"], both:[3.5,5.0], source:"Mayo Clinic Laboratories CMP"},
-        "30239-8": {units:["U/L","IU/L"], m:[8,48], f:[8,43], source:"Mayo Clinic Laboratories CMP"},
-        "6768-6": {units:["U/L","IU/L"], m:[40,129], f:[35,104], source:"Mayo Clinic Laboratories CMP"},
-        "1743-4": {units:["U/L","IU/L"], m:[7,55], f:[7,45], source:"Mayo Clinic Laboratories CMP"},
-        "1975-2": {units:["mg/dL"], both:[0,1.2], source:"Mayo Clinic Laboratories CMP"}
-      };
-      const rule = rules[loinc];
-      if (!rule || !rule.units.includes(unit)) return null;
-      let bounds = rule.both || (gender === "male" ? rule.m : gender === "female" ? rule.f : null);
-      if (rule.ageBands) {
-        const band = rule.ageBands.find(([min,max]) => age >= min && age <= max);
-        bounds = band ? [band[2],band[3]] : null;
+      const quantity = item.valueQuantity || {};
+      const unit = quantity.code || quantity.unit || "";
+      if (hasLoinc && age !== null && age >= 18 && unit === "pg") {
+        return {
+          range:{low:{value:27.3,unit:"pg",code:"pg"},high:{value:33.6,unit:"pg",code:"pg"}},
+          source:"standard",
+          sourceName:"UW Medicine"
+        };
       }
-      if (!bounds) return null;
-      const range = {
-        low:{value:bounds[0],unit,code:unit},
-        high:{value:bounds[1],unit,code:unit}
-      };
-      return {range,source:"standard",sourceName:rule.source};
+      return null;
     }
     function referenceRange(item) {
       var resolved = resolveReferenceRange(item);
