@@ -325,7 +325,8 @@
           "10*6/ul":"count-10^6-per-ul", "10^6/ul":"count-10^6-per-ul",
           "10*12/l":"count-10^6-per-ul", "10^12/l":"count-10^6-per-ul",
           "10*6/l":"count-10^6-per-ul", "10^6/l":"count-10^6-per-ul",
-          "10*9/ul":"count-10^9-per-ul", "10^9/ul":"count-10^9-per-ul"
+          "10*9/ul":"count-10^9-per-ul", "10^9/ul":"count-10^9-per-ul",
+          "mmol/l":"molar-concentration", "meq/l":"molar-concentration"
         };
         return aliases[unit] || unit;
       };
@@ -962,7 +963,7 @@
         const unitAliases = {
           "10*6/ul":["10*6/ul","10^6/ul","10*12/l","10^12/l","10*6/l","10^6/l"],
           "10*3/ul":["10*3/ul","10^3/ul","10*9/l","10^9/l"],
-          "g/dl":["g/dl"], "%":["%"], "fL":["fl"], "u/l":["u/l","iu/l"],
+          "g/dl":["g/dl"], "%":["%"], "fl":["fl"], "u/l":["u/l","iu/l"],
           "mmol/l":["mmol/l","meq/l"], "mg/dl":["mg/dl"]
         };
         const expectedUnit = standard.unit.toLowerCase();
