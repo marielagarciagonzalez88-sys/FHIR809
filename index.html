@@ -298,6 +298,24 @@
       HH:[2,"Critical high","Alto crítico"],LL:[2,"Critical low","Bajo crítico"],AA:[2,"Critical abnormal","Anormal crítico"],
       POS:[3,"Positive","Positivo"],NEG:[3,"Negative","Negativo"]
     };
+    function interpretationSource(item) {
+      const code = item.interpretation?.[0]?.coding?.[0]?.code;
+      if (Object.hasOwn(flags, code)) return "lab";
+      const [kind] = interpretation(item);
+      return kind === 1 || kind === 2 ? "app" : null;
+    }
+    function interpretationLabel(item) {
+      const text = interpretation(item)[1];
+      const source = interpretationSource(item);
+      if (source === "lab") return text + " · " + tr("Lab reported","Informado por el laboratorio");
+      if (source === "app") {
+        const range = resolveReferenceRange(item);
+        const name = range?.source === "lab" ? tr("lab reference range","rango del laboratorio")
+          : range?.sourceName || tr("standard reference range","rango de referencia estándar");
+        return text + " · " + tr("App calculated","Calculado por la aplicación") + " (" + name + ")";
+      }
+      return text;
+    }
     function interpretation(item) {
       // Prefer the interpretation supplied by the laboratory.
       const coding = item.interpretation?.[0]?.coding?.[0];
@@ -324,7 +342,6 @@
           "10*9/l":"count-10^3-per-ul", "10^9/l":"count-10^3-per-ul",
           "10*6/ul":"count-10^6-per-ul", "10^6/ul":"count-10^6-per-ul",
           "10*12/l":"count-10^6-per-ul", "10^12/l":"count-10^6-per-ul",
-          "10*6/l":"count-10^6-per-ul", "10^6/l":"count-10^6-per-ul",
           "10*9/ul":"count-10^9-per-ul", "10^9/ul":"count-10^9-per-ul",
           "mmol/l":"molar-concentration", "meq/l":"molar-concentration"
         };
@@ -369,7 +386,7 @@
     function displayNumber(value) {
       if (!Number.isFinite(Number(value))) return String(value);
       return new Intl.NumberFormat(language === "es" ? "es" : "en-US", {
-        maximumFractionDigits: 2,
+        maximumSignificantDigits: 21,
         useGrouping: false
       }).format(Number(value));
     }
@@ -470,8 +487,9 @@
         const summaryCards=make(box,"div",null,"home-stats");
         const latestCount=groups.length;
         const repeatedCount=groups.filter(g=>g.items.length>1).length;
-        const flaggedCount=groups.filter(g=>interpretation(g.items[0])[0]===2).length;
-        [[latestCount,tr("Tests available","Pruebas disponibles")],[repeatedCount,tr("With history","Con historial")],[flaggedCount,tr("Flagged by lab","Señaladas por el laboratorio")]].forEach(([value,label])=>{
+        const labFlaggedCount=groups.filter(g=>interpretation(g.items[0])[0]===2 && interpretationSource(g.items[0])==="lab").length;
+        const appFlaggedCount=groups.filter(g=>interpretation(g.items[0])[0]===2 && interpretationSource(g.items[0])==="app").length;
+        [[latestCount,tr("Tests available","Pruebas disponibles")],[repeatedCount,tr("With history","Con historial")],[labFlaggedCount,tr("Flagged by lab","Señaladas por el laboratorio")],[appFlaggedCount,tr("Flagged by app comparison","Señaladas por comparación de la aplicación")]].forEach(([value,label])=>{
           const card=make(summaryCards,"article",null,"home-stat");
           make(card,"strong",value);
           make(card,"span",label);
@@ -500,7 +518,7 @@
       if (selected) return detail(box,selected);
       const labels=[tr("All","Todos"),tr("Normal","Normal"),tr("Flagged","Alterados"),tr("Other / unknown","Otros / sin datos")];
       if (!page) {
-        make(box,"p",tr("Latest result per test and unit • Lab-reported flags","Último resultado por prueba y unidad • Según el laboratorio"),"muted");
+        make(box,"p",tr("Latest result per test and unit • Lab flags and app comparisons","Último resultado por prueba y unidad • Señales del laboratorio y comparaciones de la aplicación"),"muted");
         const grid=make(box,"div",null,"counts");
         labels.forEach((name,i)=>{
           const card=make(grid,"div");
@@ -559,7 +577,7 @@
           make(name,"small",formatResultDate(item)+(page===2?" · "+g.items.length+" "+tr("results","resultados"):""));
           make(row,"strong",summaryValue(item));
           const [kind,text]=interpretation(item);
-          make(row,"span",text,"badge kind"+kind);
+          make(row,"span",interpretationLabel(item),"badge kind"+kind);
           make(row,"span","›");
           }
           if (subset.length>limit) action(section,tr("View all","Ver todos")+" ("+subset.length+") →",()=>{
@@ -583,7 +601,7 @@
       action(bar,tr("Print / Save PDF","Imprimir / Guardar PDF"),()=>window.print());
       make(box,"p",categories()[g.panel],"eyebrow");
       make(box,"p",g.raw,"muted");
-      make(box,"p",tr("Latest","Último")+" · "+formatResultDate(items[0])+" · "+summaryValue(items[0])+" · "+interpretation(items[0])[1],"result-current");
+      make(box,"p",tr("Latest","Último")+" · "+formatResultDate(items[0])+" · "+summaryValue(items[0])+" · "+interpretationLabel(items[0]),"result-current");
       if (g.info) make(box,"p",tr(g.info[4],g.info[5]));
       make(box,"p",tr("Laboratory-provided ranges are preferred. A standard range will only be used when verified for the test, unit, and patient context. Missing or unsuitable ranges are not guessed.","Se prefieren los rangos proporcionados por el laboratorio. Solo se utilizará un rango estándar cuando esté verificado para la prueba, la unidad y el contexto del paciente. No se inventan rangos faltantes o inadecuados."),"result-note");
       make(box,"h2",tr("Full history","Historial completo"));
@@ -666,10 +684,10 @@
         summary = {
           otherPartial: rows.slice(1,5).some(row=>row.items.partial || row.unavailable),
           patient: rows[0],
-          problems: rows[1].items,
-          allergies: rows[2].items,
-          medications: rows[3].items,
-          immunizations: rows[4].items,
+          problems: rows[1].items.filter(item => !isEnteredInError(item)),
+          allergies: rows[2].items.filter(item => !isEnteredInError(item)),
+          medications: rows[3].items.filter(item => !isEnteredInError(item)),
+          immunizations: rows[4].items.filter(item => !isEnteredInError(item)),
           results: rows[5].items,
           unavailable: {
             problems: rows[1].unavailable,
@@ -727,15 +745,18 @@
       const tests = (data.results || []).filter(isLaboratoryObservation)
         .filter(item => !["cancelled","entered-in-error"].includes(item.status));
       const flagged = tests.filter(item => interpretation(item)[0] === 2);
+      const labFlagged = flagged.filter(item => interpretationSource(item) === "lab");
+      const appFlagged = flagged.filter(item => interpretationSource(item) === "app");
       const latestDate = tests.map(resultDate).filter(Boolean).sort().at(-1);
       intro.textContent = tr(
-        "This overview brings together the laboratory results, health conditions, allergies, medicines, and immunizations available in this patient record. It includes " + tests.length + " laboratory observations; " + flagged.length + " are marked outside the reference status by the reporting system.",
-        "Este resumen reúne los resultados de laboratorio, problemas de salud, alergias, medicamentos y vacunas disponibles en este expediente. Incluye " + tests.length + " observaciones de laboratorio; el sistema que las informó marca " + flagged.length + " fuera del estado de referencia."
+        "This overview brings together the laboratory results, health conditions, allergies, medicines, and immunizations available in this patient record. It includes " + tests.length + " laboratory observations; " + flagged.length + " are flagged by the laboratory or by the app reference-range comparison.",
+        "Este resumen reúne los resultados de laboratorio, problemas de salud, alergias, medicamentos y vacunas disponibles en este expediente. Incluye " + tests.length + " observaciones de laboratorio; el sistema que las informó marca " + flagged.length + " fuera de referencia según el laboratorio o la comparación de la aplicación."
       );
       const summaryList = make(highlights,"ul");
       [
         tr("Laboratory observations: ","Observaciones de laboratorio: ")+tests.length,
-        tr("Results flagged by the laboratory: ","Resultados señalados por el laboratorio: ")+flagged.length,
+        tr("Results flagged by the laboratory: ","Resultados señalados por el laboratorio: ")+labFlagged.length,
+        tr("Results flagged by app comparison: ","Resultados señalados por comparación de la aplicación: ")+appFlagged.length,
         tr("Recorded health conditions: ","Problemas de salud registrados: ")+data.problems.length,
         tr("Recorded allergies: ","Alergias registradas: ")+data.allergies.length,
         tr("Medication requests: ","Solicitudes de medicamentos: ")+data.medications.length,
@@ -746,11 +767,11 @@
         make(highlights,"h3",tr("Results to review with your care team","Resultados para revisar con tu equipo de salud"));
         const list=make(highlights,"ul");
         flagged.slice(0,12).forEach(item=>{
-          make(list,"li",(codeText(item.code)||tr("Unnamed test","Prueba sin nombre"))+": "+resultValue(item)+" — "+interpretation(item)[1]+(resultDate(item)?" ("+formatResultDate(item)+")":""));
+          make(list,"li",(codeText(item.code)||tr("Unnamed test","Prueba sin nombre"))+": "+resultValue(item)+" — "+interpretationLabel(item)+(resultDate(item)?" ("+formatResultDate(item)+")":""));
         });
         if (flagged.length>12) make(highlights,"p",tr("Showing 12 of ","Se muestran 12 de ")+flagged.length,"muted");
       } else {
-        make(highlights,"p",tr("No laboratory observations are currently marked high, low, or abnormal in the records loaded. This does not mean every result is necessarily normal.","Ninguna observación de laboratorio cargada aparece marcada como alta, baja o anormal. Esto no significa que todos los resultados sean necesariamente normales."),"muted");
+        make(highlights,"p",tr("No loaded results are flagged high, low, or abnormal by the lab or app comparison. This does not mean every result is necessarily normal.","Ningún resultado cargado está marcado como alto, bajo o anormal por el laboratorio o la comparación de la aplicación. Esto no significa que todos sean normales."),"muted");
       }
       const suggestions = [
         tr("Review any flagged results with your healthcare professional, including the value, unit, reference range, and date.","Revisa los resultados señalados con un profesional de salud, incluidos el valor, la unidad, el rango de referencia y la fecha."),
@@ -852,7 +873,7 @@
       var body = document.createElement("tbody");
       items.forEach(function (item) {
         var row = document.createElement("tr");
-        [formatResultDate(item), resultValue(item), referenceRange(item), interpretation(item)[1], resultStatus(item)].forEach(function (value) {
+        [formatResultDate(item), resultValue(item), referenceRange(item), interpretationLabel(item), resultStatus(item)].forEach(function (value) {
           var cell = document.createElement("td");
           cell.textContent = value;
           row.appendChild(cell);
@@ -875,19 +896,8 @@
       return isNaN(date.getTime()) ? value : date.toLocaleDateString(language === "es" ? "es" : "en-US");
     }
 
-    // Round previews only. Keep limits and values near range boundaries exact.
-    const previewFormat = new Intl.NumberFormat("en-US",{maximumFractionDigits:2,useGrouping:false});
     function summaryValue(item) {
-      const q=item.valueQuantity;
-      if (!q || q.comparator || !Number.isFinite(q.value) || Math.abs(q.value)<0.1) return resultValue(item);
-      const rounded=Number(previewFormat.format(q.value));
-      if (rounded===q.value) return resultValue(item);
-      for (const range of item.referenceRange || []) {
-        for (const limit of [range.low?.value,range.high?.value]) {
-          if (Number.isFinite(limit) && Math.sign(q.value-limit)!==Math.sign(rounded-limit)) return resultValue(item);
-        }
-      }
-      return "≈ "+resultValue({...item,valueQuantity:{...q,value:rounded}});
+      return resultValue(item);
     }
 
     function resultValue(item) {
@@ -961,7 +971,7 @@
         const standard = adultRanges[loincCode.code];
         const normalizedUnit = String(unit).replace(/\s+/g,"").toLowerCase();
         const unitAliases = {
-          "10*6/ul":["10*6/ul","10^6/ul","10*12/l","10^12/l","10*6/l","10^6/l"],
+          "10*6/ul":["10*6/ul","10^6/ul","10*12/l","10^12/l"],
           "10*3/ul":["10*3/ul","10^3/ul","10*9/l","10^9/l"],
           "g/dl":["g/dl"], "%":["%"], "fl":["fl"], "u/l":["u/l","iu/l"],
           "mmol/l":["mmol/l","meq/l"], "mg/dl":["mg/dl"]
@@ -1016,6 +1026,38 @@
       return formatted ? formatted + " (" + sourceLabel + ")" : t("rangeNotSupplied") + ". " + t("noVerifiedRange");
     }
 
+    function statusCodes(concept) {
+      return (concept?.coding || []).map(c => String(c.code || "").toLowerCase());
+    }
+    function isEnteredInError(item) {
+      return String(item.status || "").toLowerCase() === "entered-in-error" ||
+        statusCodes(item.clinicalStatus).includes("entered-in-error") ||
+        statusCodes(item.verificationStatus).includes("entered-in-error");
+    }
+    function recordStatusLabel(item) {
+      const clinical = statusCodes(item.clinicalStatus)[0];
+      const verification = statusCodes(item.verificationStatus)[0];
+      const status = clinical || item.status;
+      const labels = {
+        active:["Active","Activo"], recurrence:["Recurrence","Recurrencia"],
+        relapse:["Relapse","Recaída"], inactive:["Inactive","Inactivo"],
+        remission:["In remission","En remisión"], resolved:["Resolved","Resuelto"],
+        stopped:["Stopped","Suspendido"], completed:["Completed","Completado"],
+        cancelled:["Cancelled","Cancelado"], "on-hold":["On hold","En pausa"],
+        draft:["Draft","Borrador"], unknown:["Unknown status","Estado desconocido"],
+        "not-done":["Not done","No realizado"]
+      };
+      const verificationLabels = {
+        unconfirmed:["Unconfirmed","Sin confirmar"], provisional:["Provisional","Provisional"],
+        differential:["Differential","Diferencial"], refuted:["Refuted","Refutado"]
+      };
+      const pair = labels[status];
+      const parts = [pair ? tr(pair[0],pair[1]) : status || tr("Status not recorded","Estado no registrado")];
+      const v = verificationLabels[verification];
+      if (v) parts.push(tr(v[0],v[1]));
+      return parts.join(" · ");
+    }
+
     function fillList(id, items, label, unavailable) {
       var list = document.getElementById(id);
       list.textContent = "";
@@ -1027,7 +1069,7 @@
       }
       items.forEach(function (item) {
         var li = document.createElement("li");
-        li.textContent = label(item) || tr("Unnamed","Sin nombre");
+        li.textContent = (label(item) || tr("Unnamed","Sin nombre")) + " · " + recordStatusLabel(item);
         list.appendChild(li);
       });
     }
