@@ -512,7 +512,10 @@
         if (updateCount!==null) notice.textContent=updateCount<0 ? t("loadError") : tr("New or updated since last check: ","Nuevos o actualizados desde la última consulta: ")+updateCount;
       }
       if (summary.unavailable.results || !groups.length) {
-        make(box,"p",t(summary.unavailable.results?"loadError":"noResults"));
+        const message = summary.unavailable.results ? t("loadError")
+          : summary.results.length ? tr("No observations were identified as laboratory results. Some records may lack the laboratory category.","No se identificaron observaciones como resultados de laboratorio. Algunos registros pueden carecer de la categoría de laboratorio.")
+          : t("noResults");
+        make(box,"p",message);
         return;
       }
       if (selected) return detail(box,selected);
@@ -730,8 +733,14 @@
       fillList("allergies", data.allergies, function (item) { return codeText(item.code); }, data.unavailable.allergies);
       fillList("medications", data.medications, medicationName, data.unavailable.medications);
       fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); }, data.unavailable.immunizations);
-      renderPatientSummary(data);
       groups=buildGroups(data.results); render();
+      try {
+        renderPatientSummary(data);
+      } catch (error) {
+        $("clinical-intro").textContent = t("loadError");
+        $("clinical-highlights").replaceChildren();
+        $("clinical-followup").replaceChildren();
+      }
     }
 
     // Build a plain-language overview from recorded FHIR resources.
