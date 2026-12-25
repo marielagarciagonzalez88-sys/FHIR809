@@ -8,6 +8,28 @@ LabZenvora is a bilingual (English/Spanish), patient-facing SMART on FHIR R4 edu
 
 > **Educational prototype only.** Use synthetic sandbox data. LabZenvora does not diagnose, recommend treatment, or replace advice from a healthcare professional. Always review laboratory results with your care team.
 
+## What I changed from the starter app
+
+### Lab history and trends
+- **What I changed** — I grouped observations by test and unit, added a full measurement history, a comparison table, and a graph for tests with at least two dated numeric results.
+- **Why** — A single result gives patients little context about changes over time.
+- **Effect** — Patients can compare past and latest measurements and see trends when comparable data is available.
+
+### Reference ranges and interpretation
+- **What I changed** — I prioritized laboratory-provided ranges and flags, added limited adult fallback intervals with source labels, and separated lab-reported flags from app-calculated comparisons.
+- **Why** — Reference ranges depend on the test, units, and patient context. Patients need to know where an interpretation came from.
+- **Effect** — The app shows the source of a comparison and reports interpretation as unavailable when it lacks a suitable range or compatible units. A flag remains educational context and does not provide a diagnosis.
+
+### Spanish version
+- **What I changed** — I added an English/Spanish language toggle and saved the selected language in the browser.
+- **Why** — Patients should be able to explore the interface in the language they prefer.
+- **Effect** — Patients can switch the interface, labels, and explanatory text to Spanish and keep their preference on subsequent visits.
+
+### Redesigned dashboard
+- **What I changed** — I added a welcome overview, summary counts, shortcuts, grouped lab results, filters, and a patient health summary.
+- **Why** — The starter experience needed a clearer path from the overview to individual tests and other recorded health information.
+- **Effect** — Patients can scan recent results, find a test, and open its history or health summary with fewer navigation steps.
+
 ## Current app features
 
 ### Patient dashboard
