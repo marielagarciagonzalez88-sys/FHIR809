@@ -494,6 +494,13 @@
           make(card,"strong",value);
           make(card,"span",label);
         });
+        if (!groups.length) {
+          const message = summary.unavailable.results ? t("loadError")
+            : summary.results.length
+              ? tr("The server returned " + summary.results.length + " observations, but none could be identified as laboratory tests.","El servidor devolvió " + summary.results.length + " observaciones, pero ninguna se identificó como prueba de laboratorio.")
+              : tr("The server returned no observations for this patient.","El servidor no devolvió observaciones para este paciente.");
+          make(box,"p",message,"result-note");
+        }
         const shortcuts=make(box,"div",null,"home-shortcuts");
         make(shortcuts,"h2",tr("What would you like to do?","¿Qué te gustaría hacer?"));
         const shortcutGrid=make(shortcuts,"div",null,"home-shortcut-grid");
@@ -511,6 +518,7 @@
         notice.setAttribute("role","status");
         if (updateCount!==null) notice.textContent=updateCount<0 ? t("loadError") : tr("New or updated since last check: ","Nuevos o actualizados desde la última consulta: ")+updateCount;
       }
+      if (!page && !groups.length) return;
       if (summary.unavailable.results || !groups.length) {
         const message = summary.unavailable.results ? t("loadError")
           : summary.results.length ? tr("No observations were identified as laboratory results. Some records may lack the laboratory category.","No se identificaron observaciones como resultados de laboratorio. Algunos registros pueden carecer de la categoría de laboratorio.")
@@ -704,11 +712,29 @@
       });
     }
 
-    function search(client, type, patientId) {
-      var query = type + "?patient=" + encodeURIComponent(patientId);
-      if (type === "Observation") query += "&_sort=-date&_count=100";
-      else query += "&_count=20";
-      return readPages(client, query, [], 0).then(function (items) { return { items: items, unavailable: false }; }).catch(function () { return { items: [], unavailable: true }; });
+    async function search(client, type, patientId) {
+      const base = type + "?patient=" + encodeURIComponent(patientId);
+      if (type === "Observation") {
+        const options = "&_sort=-date&_count=100";
+        // Ask the server for laboratory observations first so newer vital
+        // signs cannot crowd lab results out of the bounded page window.
+        try {
+          const labs = await readPages(client, base + "&category=laboratory" + options, [], 0);
+          if (labs.some(isLaboratoryObservation)) return {items:labs, unavailable:false};
+        } catch (error) {
+          // Some servers do not support category search. Try the broad search.
+        }
+        try {
+          return {items:await readPages(client, base + options, [], 0), unavailable:false};
+        } catch (error) {
+          return {items:[], unavailable:true};
+        }
+      }
+      try {
+        return {items:await readPages(client, base + "&_count=20", [], 0), unavailable:false};
+      } catch (error) {
+        return {items:[], unavailable:true};
+      }
     }
 
     function readPages(client, url, collected, pageCount) {
@@ -859,11 +885,15 @@
     }
 
     function isLaboratoryObservation(item) {
-      return ((item.category || []).some(function (category) {
-        return (category.coding || []).some(function (coding) {
-          return coding.code === "laboratory";
-        });
-      }));
+      const categories = (item.category || []).flatMap(category => [
+        category.text, ...(category.coding || []).map(coding => coding.code)
+      ]).filter(Boolean).map(value => String(value).trim().toLowerCase());
+      if (categories.some(value => ["laboratory","lab"].includes(value))) return true;
+      // Respect an explicit non-laboratory category. For uncategorized
+      // observations, recognize only LOINC codes in the app's lab catalog.
+      if (categories.length) return false;
+      return (item.code?.coding || []).some(coding =>
+        coding.system === "http://loinc.org" && catalog.some(test => test[0] === coding.code));
     }
 
     function resultTable(items) {
