@@ -307,7 +307,10 @@
       ["2160-0",5,"Creatinine","Creatinina","A waste product filtered by the kidneys.","Producto de desecho que filtran los riñones."],
       ["1742-6",6,"ALT","ALT","An enzyme found mainly in the liver.","Enzima que se encuentra principalmente en el hígado."],
       ["3016-3",7,"TSH","TSH","A hormone that signals the thyroid to make hormones.","Hormona que estimula la producción de hormonas tiroideas."],
-      ["5803-2",8,"Urine pH","pH de la orina","Measures how acidic or alkaline urine is.","Mide la acidez o alcalinidad de la orina."]
+      ["5803-2",8,"Urine pH","pH de la orina","Measures how acidic or alkaline urine is.","Mide la acidez o alcalinidad de la orina."],
+      ["785-6",1,"Mean corpuscular hemoglobin (MCH)","Hemoglobina corpuscular media (HCM)","Measures the average amount of hemoglobin in a red blood cell.","Mide la cantidad promedio de hemoglobina en un glóbulo rojo."],
+      ["3094-0",2,"Blood urea nitrogen (BUN)","Nitrógeno ureico en sangre (BUN)","Measures urea nitrogen in the blood; kidney function and hydration can affect it.","Mide el nitrógeno ureico en la sangre; la función renal y la hidratación pueden afectarlo."],
+      ["2885-2",2,"Total protein","Proteína total","Measures the combined amount of albumin and globulins in the blood.","Mide la cantidad combinada de albúmina y globulinas en la sangre."]
     ];
     // Common display units for education only. Recorded quantities retain
     // the unit supplied by each Observation and are never relabeled.
@@ -1631,6 +1634,7 @@
         "786-4":  {unit:"g/dL",low:32,high:36},
         "788-0":  {unit:"%",low:9,high:14.5},
         "32623-1":{unit:"fL",low:9.4,high:12.3},
+        "785-6":  {unit:"pg",low:27.3,high:33.6},
         // Chemistry: plasma/serum analytes
         "2951-2": {unit:"mmol/L",low:135,high:145},
         "2823-3": {unit:"mmol/L",low:3.5,high:5.0},
@@ -1642,7 +1646,9 @@
         "1742-6": {unit:"U/L",low:0,high:50,sex:"male"},
         "1920-8": {unit:"U/L",low:0,high:50,sex:"male"},
         "6768-6": {unit:"U/L",low:40,high:129},
-        "1975-2": {unit:"mg/dL",low:0,high:1.2}
+        "1975-2": {unit:"mg/dL",low:0,high:1.2},
+        "3094-0": {unit:"mg/dL",low:10,high:20},
+        "2885-2": {unit:"g/dL",low:6,high:8}
       };
       const loincCode = (item.code?.coding || []).find(c =>
         c.system === "http://loinc.org" && adultRanges[c.code]);
