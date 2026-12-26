@@ -9,16 +9,43 @@ LabZenvora is a bilingual (English/Spanish), patient-facing SMART on FHIR R4 edu
 
 > **Educational prototype only.** Use synthetic sandbox data. LabZenvora does not diagnose, recommend treatment, or replace advice from a healthcare professional. Always review laboratory results with your care team.
 
-## How LabZenvora meets the credential requirements
+## Requirement 1: Working app and clear purpose
 
-1. **Working app and clear purpose** — LabZenvora is a bilingual patient-facing educational dashboard. Patients can browse lab results, open test histories, explore trends and review their health summary. I added these views, Spanish support and the redesigned dashboard to the starter app.
-2. **FHIR data retrieval and use** — LabZenvora uses Patient, Observation, Condition, AllergyIntolerance, MedicationRequest and Immunization resources from the SMART Health IT R4 sandbox. Observations populate lab results and histories. The other patient-linked records support the health summary.
-3. **SMART workflow and settings** — The project describes a patient-standalone launch through the SMART Health IT sandbox. My private-window test returned to the dashboard with synthetic lab results.
-4. **Accurate and understandable information** — Results include units, dates, reference information and interpretations when available. The app distinguishes lab-reported flags from app comparisons, handles missing information and shortens long decimals for readability. Missing records do not prove that a patient has no allergies or conditions.
-5. **Responsible development** — The demonstration uses synthetic records. LabZenvora is an educational prototype and does not diagnose conditions or recommend treatment. Some results need laboratory-specific information. I will explain the project’s actual privacy practices in the recording without exposing private information.
-6. **Patient-facing sharing** — The health summary includes a SMART Health Link and QR-sharing prototype intended to reduce repeated intake entry. The recipient experience and clinical suitability have not been independently validated.
+LabZenvora is a bilingual, patient-facing educational dashboard. It helps patients explore laboratory results that may contain unfamiliar names, units and ranges.
 
-The recording must show and explain the applicable features. The README supports that demonstration.
+Patients can browse My results, open a test’s history, explore Trends and review their Health summary. My changes include the redesigned dashboard, history and trend views, reference-range comparisons and Spanish support.
+
+## Requirement 2: FHIR data retrieval and use
+
+LabZenvora uses synthetic FHIR R4 records from the SMART Health IT sandbox. Patient supplies the selected record’s demographics. Observation supplies laboratory values, units, dates and reference information.
+
+Condition, AllergyIntolerance, MedicationRequest and Immunization supply the health summary. These resources reference the selected Patient. The request examples and resource diagram appear below in **SMART on FHIR and data access**.
+
+## Requirement 3: SMART workflow and settings
+
+LabZenvora uses a patient-standalone launch. The patient starts from the LabZenvora welcome page and continues to the SMART Health IT sandbox. The dashboard presents the selected synthetic patient’s available information.
+
+The private-window launch test returned to the dashboard with synthetic laboratory results. In the recording, I will show the actual project implementation and explain the settings required by the credential rubric.
+
+## Requirement 4: Accurate and understandable information
+
+The results view shows the value, unit, date, reference information and interpretation when available. LabZenvora labels laboratory-reported flags separately from app comparisons.
+
+History and health-summary displays shorten long decimals to up to four significant digits. Values that would round across a compatible reference limit retain their original precision. Missing records do not establish that a patient has no allergies or conditions.
+
+## Requirement 5: Responsible development
+
+The demonstration uses synthetic patient records. LabZenvora is an educational prototype and does not diagnose conditions or recommend treatment. Some laboratory results require method-specific information before they can be interpreted.
+
+I will explain the project’s actual privacy practices and limitations in the recording without exposing private information.
+
+## Requirement 6: Kill the Clipboard
+
+LabZenvora includes a patient-facing SMART Health Link and QR-sharing prototype for the health summary. It is intended to reduce repeated manual entry during intake.
+
+The recipient experience and clinical suitability have not been independently validated. In the demonstration, I will explain what the prototype shares and what remains to be verified.
+
+The README supports the recording. The recording must show and explain the applicable features.
 
 ## What I changed from the starter app
 
