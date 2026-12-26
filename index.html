@@ -384,9 +384,10 @@
       const makeGuide = (range,url,note) => ({range,url,note,label:null});
       let guide;
       if (codes.includes("32207-3")) {
-        return makeGuide(tr("Use the analyzer's PDW interval (fL)","Usa el intervalo PDW del analizador (fL)"),
+        return {...makeGuide(tr("Use the analyzer's PDW interval (fL)","Usa el intervalo PDW del analizador (fL)"),
           "https://loinc.org/32207-3",
-          tr("No universal interval is applied. PDW depends on the analyzer.","No se aplica un intervalo universal. El PDW depende del analizador."));
+          tr("No universal interval is applied. PDW depends on the analyzer.","No se aplica un intervalo universal. El PDW depende del analizador.")),
+          status:tr("Analyzer-specific range required","Se requiere el rango del analizador")};
       }
       if (codes.includes("89579-7")) {
         return {
@@ -405,9 +406,10 @@
           "https://medlineplus.gov/ency/article/003652.htm",
           tr("Treatment targets differ. Compare with the lab and the prescribed target if taking warfarin.","Las metas de tratamiento varían. Si tomas warfarina, compara con el laboratorio y la meta prescrita."));
       } else if (codes.includes("21377-7") || codes.includes("19123-9")) {
-        return makeGuide(tr("1.7–2.2 mg/dL, general blood magnesium example","1.7–2.2 mg/dL, ejemplo general de magnesio en sangre"),
+        guide = makeGuide(tr("1.7–2.2 mg/dL, serum example","1.7–2.2 mg/dL, ejemplo en suero"),
           "https://medlineplus.gov/ency/article/003487.htm",
-          tr("Verify the specimen and local interval. This example is not used to flag results.","Confirma la muestra y el intervalo local. Este ejemplo no se usa para marcar resultados."));
+          tr("Serum example only. Whole-blood results require the laboratory's specimen-specific interval.","Solo ejemplo en suero. Los resultados en sangre total requieren el intervalo del laboratorio para esa muestra."));
+        guide.status = tr("Specimen-specific range required","Se requiere el rango específico de la muestra");
       } else if (codes.includes("4548-4") || codes.includes("17856-6")) {
         guide = makeGuide(tr("Below 5.7% usual guide; 5.7–6.4% prediabetes; ≥6.5% diabetes threshold","Menos de 5.7% guía habitual, 5.7–6.4% prediabetes, ≥6.5% umbral de diabetes"),
           "https://www.niddk.nih.gov/health-information/diagnostic-tests/a1c-test",
@@ -416,6 +418,8 @@
         guide = makeGuide(tr("GFR categories (mL/min/1.73 m²): ≥90, 60–89, 45–59, 30–44, 15–29, <15","Categorías GFR (mL/min/1.73 m²): ≥90, 60–89, 45–59, 30–44, 15–29, <15"),
           "https://www.kidney.org/how-to-classify-ckd",
           tr("A single result does not establish chronic kidney disease. Confirm indexed units before comparison.","Un resultado aislado no establece enfermedad renal crónica. Confirma las unidades indexadas antes de comparar."));
+        guide.status = unit === "mL/min/{1.73_m2}" ? tr("Adult context required","Se requiere contexto de adulto")
+          : tr("Confirm indexed units","Confirma las unidades indexadas");
       } else return null;
 
       // Require age on the result date for comparisons.
@@ -434,6 +438,12 @@
       } else if (["33914-3","77147-7","48642-3","48643-1","62238-1","98979-8"].some(c => codes.includes(c)) && unit === "mL/min/{1.73_m2}") {
         const category = value >= 90 ? "G1" : value >= 60 ? "G2" : value >= 45 ? "G3a" : value >= 30 ? "G3b" : value >= 15 ? "G4" : "G5";
         guide.label = tr("GFR category ","Categoría GFR ") + category;
+      } else if ((codes.includes("19123-9") || codes.includes("21377-7")) && unit === "mg/dL" &&
+          (item.specimen?.type?.coding || []).some(c => c.system === "http://snomed.info/sct" && c.code === "119364003") && codes.includes("19123-9")) {
+        // Compare only a serum/plasma-coded result with explicitly recorded serum.
+        guide.status = null;
+        guide.label = value < 1.7 ? tr("Below serum example","Por debajo del ejemplo en suero") :
+          value > 2.2 ? tr("Above serum example","Por encima del ejemplo en suero") : tr("Within serum example","Dentro del ejemplo en suero");
       } else if ((codes.includes("3173-2") || codes.includes("14979-9")) && unit === "s") {
         guide.label = value < 25 ? tr("Below example interval","Por debajo del intervalo de ejemplo") :
           value > 35 ? tr("Above example interval","Por encima del intervalo de ejemplo") : tr("Within example interval","Dentro del intervalo de ejemplo");
@@ -461,6 +471,7 @@
         return text + " · " + tr("App calculated","Calculado por la aplicación") + " (" + name + ")";
       }
       const guide = lipidGuide(item) || otherTestGuide(item);
+      if (guide?.label) return guide.label + " · " + tr("App guide comparison","Comparación con guía de la aplicación");
       if (guide?.status) return guide.status;
       return guide?.label ? guide.label + " · " + tr("App guide comparison","Comparación con guía de la aplicación") : text;
     }
