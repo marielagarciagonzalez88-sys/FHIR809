@@ -973,20 +973,36 @@
     async function search(client, type, patientId) {
       const base = type + "?patient=" + encodeURIComponent(patientId);
       if (type === "Observation") {
-        const options = "&_sort=-date&_count=100";
-        // Ask the server for laboratory observations first so newer vital
-        // signs cannot crowd lab results out of the bounded page window.
-        try {
-          const labs = await readPages(client, base + "&category=laboratory" + options, [], 0);
-          if (labs.some(isLaboratoryObservation)) return {items:labs, unavailable:false};
-        } catch (error) {
-          // Some servers do not support category search. Try the broad search.
+        const queries = [
+          base + "&category=laboratory&_sort=-date&_count=100",
+          base + "&_sort=-date&_count=100",
+          base + "&_count=100",
+          "Observation?subject=" + encodeURIComponent("Patient/" + patientId) + "&_count=100"
+        ];
+        let fallback = [], failed = false, completed = false;
+        const belongsToPatient = item => {
+          if (item.resourceType !== "Observation") return false;
+          const parts = String(item.subject?.reference || "").split("/");
+          const pos = parts.lastIndexOf("Patient");
+          return pos >= 0 && parts[pos + 1] === patientId;
+        };
+        for (const url of queries) {
+          try {
+            const rows = await readPages(client, url, [], 0);
+            const matches = rows.filter(belongsToPatient);
+            if (rows.partial) matches.partial = true;
+            completed = true;
+            if (matches.some(isLaboratoryObservation)) return {items:matches, unavailable:false};
+            if (matches.length) {
+              fallback = matches;
+              if (matches.partial) fallback.partial = true;
+            }
+            if (rows.partial) failed = true;
+          } catch (error) {
+            failed = true;
+          }
         }
-        try {
-          return {items:await readPages(client, base + options, [], 0), unavailable:false};
-        } catch (error) {
-          return {items:[], unavailable:true};
-        }
+        return {items:fallback, unavailable:!completed || failed};
       }
       try {
         return {items:await readPages(client, base + "&_count=20", [], 0), unavailable:false};
@@ -994,10 +1010,12 @@
         return {items:[], unavailable:true};
       }
     }
-
     function readPages(client, url, collected, pageCount) {
       if (!url || pageCount >= 5) { collected.partial=true; return Promise.resolve(collected); }
       return client.request(url).then(function (bundle) {
+        if (!bundle || bundle.resourceType !== "Bundle") {
+          throw new Error("Expected a FHIR search Bundle");
+        }
         var rows = ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
         var all = collected.concat(rows);
         var next = ((bundle && bundle.link) || []).filter(function (link) { return link.relation === "next"; })[0];
