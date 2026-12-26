@@ -93,28 +93,6 @@ Immunization      -- patient --> Patient
 - Empty results mean no matching records were returned. They do not establish that the patient has no conditions, allergies or tests.
 - If some FHIR requests fail or return incomplete pages, the dashboard warns that parts of the record may be incomplete.
 
-## Requirement 5: Responsible development
-
-LabZenvora uses synthetic patient records from the SMART Health IT sandbox for education and demonstration. Use synthetic data only in this public prototype.
-
-The app reads clinical records without changing them. It helps patients explore results and trends, and it does not diagnose conditions, recommend treatment, or replace a healthcare professional.
-
-Some records lack values, reference ranges, or interpretation flags. The app distinguishes lab-reported information from educational comparisons and explains when a lab-specific range, specimen, or unit needs confirmation. An empty section does not prove that a patient has no conditions or allergies.
-
-The optional sharing feature is a demonstration. Its interoperability and clinical suitability have not been independently validated.
-
-### Recording demonstration
-
-1. Show the synthetic patient's dashboard and explain the educational purpose.
-2. Open a result with a lab-provided range or a clearly labeled app comparison. Explain the difference.
-3. Show a result with missing context, such as a test requiring a lab-specific limit. Explain why the app does not guess.
-4. Open the health summary and explain that missing records do not establish that the patient has no conditions or allergies.
-5. If demonstrating sharing, explain that the feature is a prototype and its clinical suitability has not been independently validated.
-
-Suggested narration
-
-> “LabZenvora uses synthetic sandbox records. It helps patients review results and trends. The app separates lab-reported information from educational comparisons. When a range or clinical context is missing, it explains the limitation. It does not diagnose or recommend treatment.”
-
 ## Run and host the project
 
 This is a static HTML, CSS, and JavaScript project. There is no package installation or build step.
