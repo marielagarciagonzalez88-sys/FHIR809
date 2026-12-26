@@ -9,18 +9,16 @@ LabZenvora is a bilingual (English/Spanish), patient-facing SMART on FHIR R4 edu
 
 > **Educational prototype only.** Use synthetic sandbox data. LabZenvora does not diagnose, recommend treatment, or replace advice from a healthcare professional. Always review laboratory results with your care team.
 
-## Credential demonstration guide
+## How LabZenvora meets the credential requirements
 
-| Requirement | What to show and explain in LabZenvora |
-| --- | --- |
-| **1. Working app and clear purpose** | Show the patient dashboard and My results. Explain how the app helps patients explore lab results and what I added to the starter app, including history, trends, Spanish support and the redesigned dashboard. |
-| **2. FHIR data retrieval and use** | Show a synthetic lab result and the relevant request and response-processing code. Explain how Patient, Observation, Condition, AllergyIntolerance, MedicationRequest and Immunization relate to the selected patient and appear in the app. |
-| **3. SMART workflow and settings** | Show the app’s actual SMART workflow code and explain the confirmed project settings and authorization workflow in my own words. The private-window launch test passed, but the full technical explanation still needs confirmation. |
-| **4. Accurate and understandable information** | Show a result with its unit, range and interpretation. Explain lab-reported versus app-calculated flags, rounded displays, missing information and limitations. Switch to Spanish to demonstrate the bilingual interface. |
-| **5. Responsible development** | Explain that the demonstration uses synthetic records. Describe the project’s actual privacy practices without exposing private information. Explain that LabZenvora is educational and cannot diagnose or recommend treatment. |
-| **6. Patient-facing Kill the Clipboard (optional)** | If demonstrating the sharing prototype, show what the synthetic summary contains, how it could reduce repeated intake entry and what the recipient can open. Explain any remaining limitations. Recipient-side interoperability has not been independently validated. |
+1. **Working app and clear purpose** — LabZenvora is a bilingual patient-facing educational dashboard. Patients can browse lab results, open test histories, explore trends and review their health summary. I added these views, Spanish support and the redesigned dashboard to the starter app.
+2. **FHIR data retrieval and use** — LabZenvora uses Patient, Observation, Condition, AllergyIntolerance, MedicationRequest and Immunization resources from the SMART Health IT R4 sandbox. Observations populate lab results and histories. The other patient-linked records support the health summary.
+3. **SMART workflow and settings** — The project describes a patient-standalone launch through the SMART Health IT sandbox. My private-window test returned to the dashboard with synthetic lab results. The full technical explanation and official registration details still need confirmation for the presentation.
+4. **Accurate and understandable information** — Results include units, dates, reference information and interpretations when available. The app distinguishes lab-reported flags from app comparisons, handles missing information and shortens long decimals for readability. Missing records do not prove that a patient has no allergies or conditions.
+5. **Responsible development** — The demonstration uses synthetic records. LabZenvora is an educational prototype and does not diagnose conditions or recommend treatment. Some results need laboratory-specific information. I will explain the project’s actual privacy practices in the recording without exposing private information.
+6. **Patient-facing sharing** — The health summary includes a SMART Health Link and QR-sharing prototype intended to reduce repeated intake entry. The recipient experience and clinical suitability have not been independently validated.
 
-The README supports the recording. The demonstration must still show and explain the applicable requirements.
+The recording must show and explain the applicable features. The README supports that demonstration.
 
 ## What I changed from the starter app
 
