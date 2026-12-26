@@ -504,6 +504,40 @@
       }
       return null;
     }
+    // Patient-friendly explanation for every displayed lab result.
+    // This explains the source's flag or the verified comparison; it never diagnoses.
+    function patientInterpretationExplanation(item) {
+      const code = (item.code?.coding || []).find(c => c.system === "http://loinc.org")?.code;
+      const info = catalog.find(row => row[0] === code);
+      const [kind, status] = interpretation(item);
+      const source = interpretationSource(item);
+      let explanation;
+      if (source === "lab") {
+        explanation = kind === 1
+          ? tr("The laboratory reported this result as normal. This is not a diagnosis and does not rule out every health problem.",
+               "El laboratorio informó este resultado como normal. Esto no es un diagnóstico ni descarta todos los problemas de salud.")
+          : kind === 2
+            ? tr("The laboratory marked this result as outside its expected limits. Your care team can explain how important it is for you.",
+                 "El laboratorio marcó este resultado fuera de sus límites esperados. Tu equipo de salud puede explicar qué importancia tiene en tu caso.")
+            : tr("The laboratory supplied this interpretation. Ask your care team what it means in your clinical context.",
+                 "El laboratorio proporcionó esta interpretación. Pregunta a tu equipo de salud qué significa en tu contexto clínico.");
+      } else if (source === "app") {
+        explanation = kind === 1
+          ? tr("This value falls within the applicable reference interval used for this comparison. A result in range does not guarantee that everything is healthy.",
+               "Este valor está dentro del intervalo de referencia aplicable utilizado para esta comparación. Un resultado dentro del rango no garantiza que todo esté bien.")
+          : tr("This value is below or above the applicable reference interval. This comparison is informational, not a diagnosis.",
+               "Este valor está por debajo o por encima del intervalo de referencia aplicable. Esta comparación es informativa, no un diagnóstico.");
+      } else {
+        const guide = lipidGuide(item) || otherTestGuide(item);
+        explanation = guide?.status
+          ? tr("A reliable comparison needs more information, such as the laboratory method, specimen, fasting status, or patient context.",
+               "Una comparación confiable requiere más información, como el método del laboratorio, la muestra, el ayuno o el contexto del paciente.")
+          : tr("The record does not contain an interpretation or a suitable verified reference interval for this result. The app will not guess whether it is normal or abnormal.",
+               "El expediente no contiene una interpretación ni un intervalo de referencia verificado adecuado para este resultado. La aplicación no adivinará si es normal o anormal.");
+      }
+      return [info ? tr(info[4], info[5]) : "", explanation].filter(Boolean).join(" ");
+    }
+
     function interpretationSource(item) {
       const code = labInterpretationCode(item);
       if (code || labInterpretationText(item)) return "lab";
@@ -858,6 +892,10 @@
       make(box,"p",categories()[g.panel],"eyebrow");
       make(box,"p",g.raw,"muted");
       make(box,"p",tr("Latest","Último")+" · "+formatResultDate(items[0])+" · "+summaryValue(items[0])+" · "+interpretationLabel(items[0]),"result-current");
+      make(box,"h3",tr("What this result means","Qué significa este resultado"));
+      make(box,"p",patientInterpretationExplanation(items[0]));
+      make(box,"p",tr("Guideline and reference policy: the laboratory's own flag and reference interval are preferred. U.S. clinical guidance is shown only as an educational comparison when the test, units, and required context match. Guideline thresholds are not interchangeable with laboratory reference intervals or personal treatment goals.",
+        "Política de guías y referencias: se prefieren la señal y el intervalo del propio laboratorio. Las guías clínicas de EE. UU. solo se muestran como comparación educativa cuando coinciden la prueba, las unidades y el contexto necesario. Los umbrales de las guías no sustituyen los intervalos del laboratorio ni las metas personales de tratamiento."));
       if (g.info) {
         make(box,"p",tr(g.info[4],g.info[5]));
         const commonUnit = commonLabUnits[g.info[0]];
