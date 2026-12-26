@@ -85,6 +85,16 @@ Immunization      -- patient --> Patient
 - Empty results mean no matching records were returned. They do not establish that the patient has no conditions, allergies or tests.
 - If some FHIR requests fail or return incomplete pages, the dashboard warns that parts of the record may be incomplete.
 
+## Requirement 5: Responsible development
+
+LabZenvora uses synthetic patient records from the SMART Health IT sandbox for education and demonstration. Use synthetic data only in this public prototype.
+
+The app reads clinical records without changing them. It helps patients explore results and trends, and it does not diagnose conditions, recommend treatment, or replace a healthcare professional.
+
+Some records lack values, reference ranges, or interpretation flags. The app distinguishes lab-reported information from educational comparisons and explains when a lab-specific range, specimen, or unit needs confirmation. An empty section does not prove that a patient has no conditions or allergies.
+
+The optional sharing feature is a demonstration. Its interoperability and clinical suitability have not been independently validated.
+
 ## Run and host the project
 
 This is a static HTML, CSS, and JavaScript project. There is no package installation or build step.
