@@ -1392,9 +1392,22 @@
                (has(["4544-3","20570-8"]) && unit === "%") ||
                (has(["6690-2","26464-8"]) && countUnit) ||
                (has(["2951-2","2947-0"]) && ["mmol/L","meq/L","mEq/L"].includes(unit))) decimals = 1;
-      else if (unit === "mg/dL" && has(["2345-7","2093-3","2085-9","2571-8","2089-1","13457-7","18262-6"])) decimals = 0;
+      else if (unit === "mg/dL" && has(["2345-7","1558-6","2093-3","2085-9","2089-1","13457-7","18262-6"])) decimals = 1;
+      else if (unit === "mg/dL" && has(["2571-8"])) decimals = 0;
       else return null; // Preserve the original precision for other CBC tests.
       const rounded = Number(q.value.toFixed(decimals));
+      // Preserve the original value when rounding would reach or cross a
+      // displayed educational guide threshold.
+      if (unit === "mg/dL") {
+        const limits = has(["2345-7","1558-6"]) ? [70,100]
+          : has(["2093-3"]) ? [200]
+          : has(["2085-9"]) ? [40,50]
+          : has(["2089-1","13457-7","18262-6"]) ? [100]
+          : has(["2571-8"]) ? [150,200,500] : [];
+        if (limits.some(limit => q.value !== limit &&
+            ((q.value < limit && rounded >= limit) ||
+             (q.value > limit && rounded <= limit)))) return null;
+      }
       // If rounding changes which side of a compatible bound the result is on,
       // display the original value instead. Interpretation always uses the original.
       const range = resolveReferenceRange(item)?.range;
