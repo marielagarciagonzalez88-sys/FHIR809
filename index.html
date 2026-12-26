@@ -647,6 +647,12 @@
         if (response.unavailable || response.items.partial) throw new Error();
         const previous=new Map(summary.results.map(v=>[v.id,v.meta?.versionId]));
         const next=buildGroups(response.items);
+        // An empty refresh can be temporary. Keep the last displayed results
+        // until a refresh returns usable laboratory results.
+        if (groups.length && !next.length) {
+          updateCount=-2;
+          return;
+        }
         updateCount=next.flatMap(g=>g.items).filter(v=>v.id && (!previous.has(v.id) || previous.get(v.id)!==v.meta?.versionId)).length;
         summary.results=response.items;
         summary.unavailable.results=false;
@@ -711,7 +717,10 @@
         action(updates,checking?tr("Checking…","Buscando…"):tr("Check for new results","Buscar resultados nuevos"),checkResults).disabled=checking;
         const notice=make(updates,"span",null,"muted");
         notice.setAttribute("role","status");
-        if (updateCount!==null) notice.textContent=updateCount<0 ? t("loadError") : tr("New or updated since last check: ","Nuevos o actualizados desde la última consulta: ")+updateCount;
+        if (updateCount!==null) notice.textContent=updateCount===-2
+          ? tr("The latest check returned no usable lab results. Previously loaded results are still shown and may be out of date.",
+               "La última consulta no devolvió resultados de laboratorio utilizables. Se muestran los resultados anteriores, que podrían estar desactualizados.")
+          : updateCount<0 ? t("loadError") : tr("New or updated since last check: ","Nuevos o actualizados desde la última consulta: ")+updateCount;
       }
       if (!page && !groups.length) return;
       if (summary.unavailable.results || !groups.length) {
