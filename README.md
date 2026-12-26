@@ -11,39 +11,61 @@ LabZenvora is a bilingual (English/Spanish), patient-facing SMART on FHIR R4 edu
 
 ## Requirement 1: Working app and clear purpose
 
-LabZenvora is a bilingual, patient-facing educational dashboard. It helps patients explore laboratory results that may contain unfamiliar names, units and ranges.
+**Who it is for:** LabZenvora is a bilingual educational dashboard for patients reviewing their laboratory results.
 
-Patients can browse My results, open a test’s history, explore Trends and review their Health summary. My changes include the redesigned dashboard, history and trend views, reference-range comparisons and Spanish support.
+**Problem:** Test names, units, reference ranges and flags can be difficult to understand. A single measurement also gives little context about changes over time.
+
+**What patients can do:**
+
+- Browse My results and open a test’s details, units, date, range and interpretation.
+- Compare earlier measurements in the history view and explore Trends when comparable dated results are available.
+- Review recorded conditions, allergies, medication requests and immunizations in Health summary.
+- Switch between English and Spanish.
+
+**Changes from the starter app:** I redesigned the dashboard and added lab history, trend views, reference-range comparisons and Spanish support.
 
 ## Requirement 2: FHIR data retrieval and use
 
-LabZenvora uses synthetic FHIR R4 records from the SMART Health IT sandbox. Patient supplies the selected record’s demographics. Observation supplies laboratory values, units, dates and reference information.
+**Sandbox:** SMART Health IT R4, using synthetic patient records.
 
-Condition, AllergyIntolerance, MedicationRequest and Immunization supply the health summary. These resources reference the selected Patient. The request examples and resource diagram appear below in **SMART on FHIR and data access**.
+**How I use the resources:**
+
+- **Patient** supplies the selected record’s identity and demographics.
+- **Observation** supplies laboratory values, units, dates and available reference information for results and history.
+- **Condition** and **AllergyIntolerance** supply recorded conditions and allergies for the health summary.
+- **MedicationRequest** and **Immunization** supply medication requests and vaccination records.
+
+The clinical resources refer back to the selected Patient. For example, `Observation?patient={id}&category=laboratory` searches for that patient’s laboratory observations. The request examples and diagram below show how the responses are used.
 
 ## Requirement 3: SMART workflow and settings
 
-LabZenvora uses a patient-standalone launch. The patient starts from the LabZenvora welcome page and continues to the SMART Health IT sandbox. The dashboard presents the selected synthetic patient’s available information.
+**Launch type:** Patient standalone. The reviewer starts at the LabZenvora welcome page and continues to the SMART Health IT sandbox.
 
-The private-window launch test returned to the dashboard with synthetic laboratory results. In the recording, I will show the actual project implementation and explain the settings required by the credential rubric.
+**Patient experience:** After a successful launch, the dashboard displays the selected synthetic patient’s available results and health information. My private-window test returned to the dashboard with laboratory results.
+
+**Presentation:** I will show the project’s SMART workflow in the source code and explain the confirmed settings in my own words.
 
 ## Requirement 4: Accurate and understandable information
 
-The results view shows the value, unit, date, reference information and interpretation when available. LabZenvora labels laboratory-reported flags separately from app comparisons.
-
-History and health-summary displays shorten long decimals to up to four significant digits. Values that would round across a compatible reference limit retain their original precision. Missing records do not establish that a patient has no allergies or conditions.
+- **Results:** The app shows the test, value, unit, date, reference information and interpretation when available.
+- **Flags:** Laboratory-reported flags and app comparisons are labeled separately. Comparisons use the underlying value.
+- **Precision:** CBC and sodium displays retain appropriate decimals. History and health-summary values use up to four significant digits, with original precision retained when rounding would cross a compatible reference limit.
+- **Missing data:** A failed request is shown as unavailable or not loaded. An empty record list does not establish that the patient has no conditions or allergies.
+- **Limitations:** Some tests need laboratory-specific information. The app is educational and does not diagnose or recommend treatment.
 
 ## Requirement 5: Responsible development
 
-The demonstration uses synthetic patient records. LabZenvora is an educational prototype and does not diagnose conditions or recommend treatment. Some laboratory results require method-specific information before they can be interpreted.
+**Synthetic data:** The demonstration uses synthetic records from the SMART Health IT sandbox.
 
-I will explain the project’s actual privacy practices and limitations in the recording without exposing private information.
+**Limitations:** LabZenvora is an educational prototype. Results may be incomplete, and some interpretations require laboratory-specific information. The sharing prototype has not been independently clinically validated.
+
+**Presentation:** I will describe the project’s actual privacy practices without exposing private information.
 
 ## Requirement 6: Kill the Clipboard
 
-LabZenvora includes a patient-facing SMART Health Link and QR-sharing prototype for the health summary. It is intended to reduce repeated manual entry during intake.
+**Patient sharing:** The Health summary includes a SMART Health Link and QR-sharing prototype intended to share a digital summary and reduce repeated manual entry during intake.
 
-The recipient experience and clinical suitability have not been independently validated. In the demonstration, I will explain what the prototype shares and what remains to be verified.
+**Current limitations:** The recipient experience and clinical suitability have not been independently validated. In the recording, I will show the recipient view if it works and explain any remaining limitations.
 
 The README supports the recording. The recording must show and explain the applicable features.
 
