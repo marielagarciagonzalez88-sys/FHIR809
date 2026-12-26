@@ -692,7 +692,7 @@
         const appFlaggedCount=groups.filter(g=>interpretation(g.items[0])[0]===2 && interpretationSource(g.items[0])==="app").length;
         [[latestCount,tr("Tests available","Pruebas disponibles")],[repeatedCount,tr("With history","Con historial")],[labFlaggedCount,tr("Flagged by lab","Señaladas por el laboratorio")],[appFlaggedCount,tr("Flagged by app comparison","Señaladas por comparación de la aplicación")]].forEach(([value,label])=>{
           const card=make(summaryCards,"article",null,"home-stat");
-          make(card,"strong",value);
+          make(card,"strong",summary.unavailable.results ? tr("Not loaded","No cargado") : value);
           make(card,"span",label);
         });
         if (!groups.length) {
