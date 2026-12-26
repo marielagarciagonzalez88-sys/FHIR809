@@ -50,7 +50,7 @@ Steps:
 3. On the sandbox login screen, select a synthetic patient record and continue to the app.
 4. Confirm the dashboard shows **Home**, **My results**, **Trends**, **Health summary**, and **Profile**.
 5. Open **My results**, search `718-7` (or another returned test), inspect units, reference ranges, and history, and explore **Trends** where at least two dated numeric measurements with comparable units exist.
-6. Open **Health summary**, toggle English/Spanish, and—if demonstrating the prototype—open **Profile** and select **Create health link** to generate a SMART Health Link and QR code.
+6. Open **Health summary**, toggle English/Spanish, and—if demonstrating the optional sharing prototype—open **Profile** and select **Create health link** to generate a SMART Health Link and QR code. Open the generated link on a phone and confirm that the health summary appears.
 
 `health.html` confirms static hosting is being served. If sign-in fails, close the tab and restart from step 1.
 
