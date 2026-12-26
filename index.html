@@ -374,6 +374,72 @@
       }
       return guide;
     }
+    // Educational comparisons are separate from laboratory flags and intervals.
+    function otherTestGuide(item) {
+      const codes = (item.code?.coding || []).filter(c => c.system === "http://loinc.org").map(c => c.code);
+      const q = item.valueQuantity || {};
+      const unit = q.code || q.unit || "";
+      const value = q.value;
+      const makeGuide = (range,url,note) => ({range,url,note,label:null});
+      let guide;
+      if (codes.includes("32207-3")) {
+        return makeGuide(tr("Use the analyzer's PDW interval (fL)","Usa el intervalo PDW del analizador (fL)"),
+          "https://loinc.org/32207-3",
+          tr("No universal interval is applied. PDW depends on the analyzer.","No se aplica un intervalo universal. El PDW depende del analizador."));
+      }
+      if (codes.includes("89579-7")) {
+        return makeGuide(tr("Use the assay-specific 99th percentile (ng/L)","Usa el percentil 99 específico del ensayo (ng/L)"),
+          "https://loinc.org/89579-7",
+          tr("Troponin limits vary by assay and sometimes sex. Clinical assessment and serial results may be needed.","Los límites de troponina varían según el ensayo y a veces el sexo. Puede requerir evaluación clínica y mediciones seriadas."));
+      }
+      if (codes.includes("3173-2") || codes.includes("14979-9")) {
+        guide = makeGuide(tr("25–35 s, general PTT example","25–35 s, ejemplo general de PTT"),
+          "https://medlineplus.gov/ency/article/003653.htm",
+          tr("Example only. Method and anticoagulant treatment affect interpretation; verify with the lab.","Solo un ejemplo. El método y los anticoagulantes afectan la interpretación. Confirma con el laboratorio."));
+      } else if (codes.includes("6301-6") || codes.includes("34714-6")) {
+        guide = makeGuide(tr("0.8–1.1 INR, example without blood thinners","INR 0.8–1.1, ejemplo sin anticoagulantes"),
+          "https://medlineplus.gov/ency/article/003652.htm",
+          tr("Treatment targets differ. Compare with the lab and the prescribed target if taking warfarin.","Las metas de tratamiento varían. Si tomas warfarina, compara con el laboratorio y la meta prescrita."));
+      } else if (codes.includes("21377-7") || codes.includes("19123-9")) {
+        return makeGuide(tr("1.7–2.2 mg/dL, general blood magnesium example","1.7–2.2 mg/dL, ejemplo general de magnesio en sangre"),
+          "https://medlineplus.gov/ency/article/003487.htm",
+          tr("Verify the specimen and local interval. This example is not used to flag results.","Confirma la muestra y el intervalo local. Este ejemplo no se usa para marcar resultados."));
+      } else if (codes.includes("4548-4") || codes.includes("17856-6")) {
+        guide = makeGuide(tr("Below 5.7% usual guide; 5.7–6.4% prediabetes; ≥6.5% diabetes threshold","Menos de 5.7% guía habitual, 5.7–6.4% prediabetes, ≥6.5% umbral de diabetes"),
+          "https://www.niddk.nih.gov/health-information/diagnostic-tests/a1c-test",
+          tr("Diagnostic thresholds are not a lab interval. Diagnosis may require confirmation; some conditions affect A1c.","Los umbrales diagnósticos no son un intervalo de laboratorio. Puede ser necesaria la confirmación y algunas condiciones afectan la A1c."));
+      } else if (["33914-3","77147-7","48642-3","48643-1","62238-1","98979-8"].some(c => codes.includes(c))) {
+        guide = makeGuide(tr("GFR categories (mL/min/1.73 m²): ≥90, 60–89, 45–59, 30–44, 15–29, <15","Categorías GFR (mL/min/1.73 m²): ≥90, 60–89, 45–59, 30–44, 15–29, <15"),
+          "https://www.kidney.org/how-to-classify-ckd",
+          tr("A single result does not establish chronic kidney disease. Confirm indexed units before comparison.","Un resultado aislado no establece enfermedad renal crónica. Confirma las unidades indexadas antes de comparar."));
+      } else return null;
+
+      // Require age on the result date for comparisons.
+      const birth = summary?.patient?.birthDate;
+      const date = resultDate(item);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(birth || "") || !/^\d{4}-\d{2}-\d{2}/.test(date || "")) return guide;
+      const born = new Date(birth + "T00:00:00Z"), at = new Date(date.slice(0,10) + "T00:00:00Z");
+      if (!Number.isFinite(born.getTime()) || !Number.isFinite(at.getTime())) return guide;
+      let age = at.getUTCFullYear() - born.getUTCFullYear();
+      if (at.getUTCMonth() < born.getUTCMonth() || (at.getUTCMonth() === born.getUTCMonth() && at.getUTCDate() < born.getUTCDate())) age--;
+      if (age < 18 || !Number.isFinite(value) || value < 0 || q.comparator) return guide;
+      if ((codes.includes("4548-4") || codes.includes("17856-6")) && unit === "%") {
+        guide.label = value < 5.7 ? tr("Below 5.7% guide threshold","Por debajo del umbral de 5.7%")
+          : value < 6.5 ? tr("Prediabetes guide range","Rango guía de prediabetes")
+          : tr("At or above diabetes guide threshold","En o por encima del umbral de diabetes");
+      } else if (["33914-3","77147-7","48642-3","48643-1","62238-1","98979-8"].some(c => codes.includes(c)) && unit === "mL/min/{1.73_m2}") {
+        const category = value >= 90 ? "G1" : value >= 60 ? "G2" : value >= 45 ? "G3a" : value >= 30 ? "G3b" : value >= 15 ? "G4" : "G5";
+        guide.label = tr("GFR category ","Categoría GFR ") + category;
+      } else if ((codes.includes("3173-2") || codes.includes("14979-9")) && unit === "s") {
+        guide.label = value < 25 ? tr("Below example interval","Por debajo del intervalo de ejemplo") :
+          value > 35 ? tr("Above example interval","Por encima del intervalo de ejemplo") : tr("Within example interval","Dentro del intervalo de ejemplo");
+      } else if ((codes.includes("6301-6") || codes.includes("34714-6")) && (unit === "{INR}" || unit === "INR")) {
+        guide.label = value < 0.8 ? tr("Below example interval without blood thinners","Por debajo del ejemplo sin anticoagulantes") :
+          value > 1.1 ? tr("Above example interval without blood thinners","Por encima del ejemplo sin anticoagulantes") : tr("Within example interval without blood thinners","Dentro del ejemplo sin anticoagulantes");
+      }
+      return guide;
+    }
+
     function interpretationSource(item) {
       const code = item.interpretation?.[0]?.coding?.[0]?.code;
       if (Object.hasOwn(flags, code)) return "lab";
@@ -390,7 +456,7 @@
           : range?.sourceName || tr("standard reference range","rango de referencia estándar");
         return text + " · " + tr("App calculated","Calculado por la aplicación") + " (" + name + ")";
       }
-      const guide = lipidGuide(item);
+      const guide = lipidGuide(item) || otherTestGuide(item);
       return guide?.label ? guide.label + " · " + tr("App guide comparison","Comparación con guía de la aplicación") : text;
     }
     function interpretation(item) {
@@ -1056,11 +1122,12 @@
     function reportRangeCell(cell,item) {
       const resolved = resolveReferenceRange(item);
       if (!resolved) {
-        const guide = lipidGuide(item);
+        const guide = lipidGuide(item) || otherTestGuide(item);
         if (guide) {
           make(cell,"span",guide.range);
-          make(cell,"small",tr("Educational adult guide, not a lab reference range. LDL goals depend on risk.","Guía educativa para adultos, no es un rango del laboratorio. Las metas LDL dependen del riesgo."),"muted");
-          const link = make(cell,"a","MedlinePlus");
+          make(cell,"small",tr("Educational guide, not a lab reference range.","Guía educativa, no es un rango del laboratorio."),"muted");
+          if (guide.note) make(cell,"small",guide.note,"muted");
+          const link = make(cell,"a","Source");
           link.href = guide.url;
           return;
         }
@@ -1247,8 +1314,8 @@
     function referenceRange(item) {
       var resolved = resolveReferenceRange(item);
       if (!resolved) {
-        const guide = lipidGuide(item);
-        if (guide) return guide.range + " · " + tr("Educational adult guide, not a lab range","Guía educativa para adultos, no es un rango del laboratorio");
+        const guide = lipidGuide(item) || otherTestGuide(item);
+        if (guide) return guide.range + " · " + tr("Educational guide, not a lab range","Guía educativa, no es un rango del laboratorio") + (guide.note ? " · " + guide.note : "");
         const example = exampleAdultFemaleRange(item);
         return example ? example.text + " · " + tr("Example adult female interval, University of Iowa; verify with the lab","Intervalo de ejemplo para mujeres adultas, University of Iowa; confirma con el laboratorio") + (example.methodNote ? " · " + example.methodNote : "")
           : t("rangeNotSupplied") + ". " + t("noVerifiedRange");
