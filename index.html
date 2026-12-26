@@ -1059,6 +1059,10 @@
     function labReportTable(matches, openTest) {
       const wrap = document.createElement("div");
       wrap.className = "lab-report-wrap";
+      if (matches.some(({item}) => overviewNumber(item) !== null)) {
+        make(wrap,"p",tr("≈ indicates a rounded display. Open the test for the original value. Flags use the original value.",
+          "≈ indica un valor redondeado. Abre la prueba para ver el valor original. Las señales usan el valor original."),"muted");
+      }
       const table = make(wrap,"table",null,"lab-report");
       const head = make(table,"thead");
       const header = make(head,"tr");
@@ -1074,9 +1078,9 @@
         const name = make(row,"td");
         action(name,(stars.has(g.key) ? "★ " : "") + label(g),() => openTest(g));
         const quantity = item.valueQuantity;
-        const value = quantity && quantity.value != null
+        const value = overviewNumber(item) ?? (quantity && quantity.value != null
           ? (quantity.comparator || "") + displayNumber(quantity.value)
-          : resultValue(item);
+          : resultValue(item));
         make(row,"td",value);
         make(row,"td",quantity ? displayUnit(quantity) || tr("Unit not recorded","Unidad no registrada") : "—");
         const rangeCell = make(row,"td");
@@ -1220,8 +1224,25 @@
       return isNaN(date.getTime()) ? value : date.toLocaleDateString(language === "es" ? "es" : "en-US");
     }
 
+    // Round only selected overview displays. Histories, charts and flags
+    // continue to use the original laboratory values.
+    function overviewNumber(item) {
+      const q = item.valueQuantity;
+      if (!q || !Number.isFinite(q.value) || q.comparator || Math.abs(q.value) < 1) return null;
+      const codes = (item.code?.coding || []).filter(c => c.system === "http://loinc.org").map(c => c.code);
+      const unit = q.code || q.unit || "";
+      const mgDl = ["2345-7","2093-3","2085-9","2571-8","2089-1","13457-7","18262-6"];
+      const eligible = (unit === "mg/dL" && codes.some(c => mgDl.includes(c))) ||
+        (["mmol/L","meq/L","mEq/L"].includes(unit) && codes.includes("2951-2"));
+      if (!eligible || Number.isInteger(q.value)) return null;
+      return "≈" + displayNumber(Math.round(q.value));
+    }
+
     function summaryValue(item) {
-      return resultValue(item);
+      const rounded = overviewNumber(item);
+      if (rounded === null) return resultValue(item);
+      const unit = displayUnit(item.valueQuantity);
+      return rounded + (unit ? " " + unit : "");
     }
 
     function resultValue(item) {
