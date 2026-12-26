@@ -494,9 +494,19 @@
       return priority.find(c => codes.includes(c)) || null;
     }
 
+    function labInterpretationText(item) {
+      for (const entry of item.interpretation || []) {
+        if (typeof entry.text === "string" && entry.text.trim()) return entry.text.trim();
+        const coding = (entry.coding || []).find(c =>
+          (!c.system || c.system === "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation") &&
+          typeof c.display === "string" && c.display.trim());
+        if (coding) return coding.display.trim();
+      }
+      return null;
+    }
     function interpretationSource(item) {
       const code = labInterpretationCode(item);
-      if (code) return "lab";
+      if (code || labInterpretationText(item)) return "lab";
       const [kind] = interpretation(item);
       return kind === 1 || kind === 2 ? "app" : null;
     }
@@ -524,6 +534,8 @@
       const code = labInterpretationCode(item);
       const known = code ? flags[code] : null;
       if (known) return [known[0],tr(known[1],known[2])];
+      const reportedText = labInterpretationText(item);
+      if (reportedText) return [3,reportedText];
 
       // If no interpretation was supplied, use only this result's
       // own laboratory reference range. Never invent a range.
@@ -1508,11 +1520,23 @@
       return {...range,low:{value:low,unit,code:unit},high:{value:high,unit,code:unit}};
     }
 
+    function textualNumericRange(item, range) {
+      if (Number.isFinite(range.low?.value) || Number.isFinite(range.high?.value)) return null;
+      // Only parse a complete interval with an explicit, compatible unit.
+      const match = String(range.text || "").trim().match(/^(-?\d+(?:\.\d+)?)\s*(?:–|—|-|to)\s*(-?\d+(?:\.\d+)?)\s*(\S+)$/i);
+      if (!match) return null;
+      const low = Number(match[1]), high = Number(match[2]), unit = match[3];
+      const actual = item.valueQuantity?.code || item.valueQuantity?.unit || "";
+      if (!actual || low > high) return null;
+      const a = unitScale(unit), b = unitScale(actual);
+      if (unit !== actual && !(a && b && a[0] === b[0] && a[1] === b[1])) return null;
+      return {...range, low:{value:low,unit,code:unit}, high:{value:high,unit,code:unit}};
+    }
     function resolveReferenceRange(item) {
       const laboratoryRange = (item.referenceRange || []).find(range =>
         (typeof range.text === "string" && range.text.trim()) ||
         Number.isFinite(range.low?.value) || Number.isFinite(range.high?.value));
-      if (laboratoryRange) return {range:textualCbcRange(item,laboratoryRange) || laboratoryRange, source:"lab"};
+      if (laboratoryRange) return {range:textualNumericRange(item,laboratoryRange) || textualCbcRange(item,laboratoryRange) || laboratoryRange, source:"lab"};
       // Iowa adult female intervals are fallbacks. Method-dependent chemistry
       // intervals are displayed for reference until the lab method is known.
       const female = exampleAdultFemaleRange(item);
