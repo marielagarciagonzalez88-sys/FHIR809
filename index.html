@@ -158,7 +158,6 @@
       <h1 data-i18n="landingHeading">A clearer view of your lab results.</h1>
       <p class="intro" data-i18n="intro">See your latest lab results and compare them with earlier results, all in one place. Sign in with the SMART test patient account to get started.</p>
       <a class="button-link" href="./launch.html" data-i18n="signIn">Sign in</a>
-      <p class="muted">LabZenvora build 2026-12-25 patient-reference recovery</p>
     </section>
 
     <section id="record" hidden>
@@ -660,53 +659,7 @@
         render();
       }
     }
-    function resultsDiagnostics(parent) {
-      const details = make(parent,"details",null,"result-note");
-      details.open = true;
-      make(details,"summary",tr("Results troubleshooting","Diagnóstico de resultados"));
-      make(details,"p",tr("This report contains counts only. You can share a screenshot of this box.",
-        "Este informe solo contiene cantidades. Puedes compartir una captura de este recuadro."));
-      if (displayFailure) make(details,"p",tr("Results were returned but the detailed display failed.",
-        "Se devolvieron resultados, pero falló la vista detallada."));
-      for (const attempt of observationDiagnostics) {
-        const scope = attempt.laboratory ? tr("Laboratory search","Búsqueda de laboratorio") : tr("General search","Búsqueda general");
-        const variant = attempt.mode === "subject" ? tr("subject reference","referencia subject")
-          : attempt.mode === "reference" ? tr("patient reference","referencia patient")
-          : attempt.mode === "context" ? tr("missing patient context","falta el contexto del paciente")
-          : tr("patient ID","ID del paciente");
-        const mode = scope + " (" + variant + ")";
-        make(details,"p",mode + " · " + (attempt.failed ? tr("Request failed","La solicitud falló")
-          : tr("Returned ","Recibidos ") + attempt.returned + tr(", matching patient ",", coinciden con el paciente ") + attempt.matched + tr(", recognized as lab ",", reconocidos como laboratorio ") + attempt.identified));
-      }
-      if (!observationDiagnostics.length) make(details,"p",tr("No search status was recorded.","No se registró el estado de búsqueda."));
-    }
-
     function render() {
-      try {
-        if (displayFailure && page < 3) return renderResultsFallback();
-        renderDashboard();
-      } catch (error) {
-        displayFailure = true;
-        renderResultsFallback();
-      }
-    }
-
-    function renderResultsFallback() {
-      const box = $("results");
-      box.hidden = false;
-      box.replaceChildren();
-      make(box,"h2",tr("Results display recovery","Recuperación de resultados"));
-      resultsDiagnostics(box);
-      const list = make(box,"ul");
-      for (const item of (summary?.results || []).filter(isLaboratoryObservation)) {
-        const q = item.valueQuantity;
-        const value = q && Number.isFinite(q.value) ? (q.comparator || "") + displayNumber(q.value) + " " + displayUnit(q)
-          : item.valueString || tr("Value not recorded","Valor no registrado");
-        make(list,"li",(codeText(item.code) || tr("Unnamed test","Prueba sin nombre")) + " · " + value);
-      }
-    }
-
-    function renderDashboard() {
       const nav=$("menu"), box=$("results");
       nav.replaceChildren();
       titles().forEach((title,i)=>{
@@ -721,24 +674,6 @@
       $("warning").textContent=(summary.otherPartial || summary.results.partial || summary.unavailable.results) ? tr("Some records could not be loaded. History and shared summaries may be incomplete.","Faltan datos. El historial y los resúmenes compartidos podrían estar incompletos.") : "";
       $("warning").hidden=!$("warning").textContent;
       if (page>=3) return;
-      if (!groups.length && (observationDiagnostics.length || summary.unavailable.results)) {
-        resultsDiagnostics(box);
-        const unclassified = (summary.results || []).filter(item =>
-          item.resourceType === "Observation" && !(item.category || []).length && !isLaboratoryObservation(item));
-        if (unclassified.length) {
-          const section = make(box,"details",null,"result-note");
-          make(section,"summary",tr("Unclassified observations","Observaciones sin clasificar"));
-          make(section,"p",tr("The server returned these without a category. They may include non-laboratory observations.",
-            "El servidor devolvió estas observaciones sin categoría. Pueden incluir datos que no son de laboratorio."));
-          const list = make(section,"ul");
-          unclassified.slice(0,100).forEach(item => {
-            const q = item.valueQuantity;
-            const value = q && Number.isFinite(q.value) ? (q.comparator || "") + displayNumber(q.value) + " " + displayUnit(q)
-              : item.valueString || tr("Value not recorded","Valor no registrado");
-            make(list,"li",(codeText(item.code) || tr("Unnamed test","Prueba sin nombre")) + " · " + value);
-          });
-        }
-      }
       if (!page && !selected) {
         const welcome=make(box,"section",null,"home-welcome");
         make(welcome,"p",tr("WELCOME TO LABZENVORA","BIENVENIDO A LABZENVORA"),"eyebrow");
@@ -884,14 +819,17 @@
           tr(" · Results use the unit recorded by the lab."," · Los resultados usan la unidad registrada por el laboratorio."),"muted");
       }
       make(box,"p",tr("Laboratory-provided ranges are preferred. A standard range will only be used when verified for the test, unit, and patient context. Missing or unsuitable ranges are not guessed.","Se prefieren los rangos proporcionados por el laboratorio. Solo se utilizará un rango estándar cuando esté verificado para la prueba, la unidad y el contexto del paciente. No se inventan rangos faltantes o inadecuados."),"result-note");
-      make(box,"h2",tr("Full history","Historial completo"));
-      if (items.some(v => overviewNumber(v) !== null)) {
-        make(box,"p",tr("Selected results are rounded for display. Flags and charts use full precision. Open original lab values below for exact results.",
-          "Algunos resultados se redondean para mostrarlos. Las señales y gráficas usan la precisión completa. Abre los valores originales para ver los resultados exactos."),"muted");
+      const original = items[0].valueQuantity;
+      const shown = displayQuantity(items[0]);
+      if (original && shown && (original.code || original.unit) !== (shown.code || shown.unit)) {
+        make(box,"p",tr("Original lab value","Valor original del laboratorio") + " · " +
+          (original.comparator || "") + displayNumber(original.value) + " " + displayUnit(original),"muted");
       }
+      make(box,"h2",tr("Full history","Historial completo"));
+      if (summaryValue(items[0])!==resultValue(items[0])) make(box,"p",tr("History retains full precision. Compatible units may be converted to match the reference range.","El historial conserva la precisión. Las unidades compatibles pueden convertirse para coincidir con el rango."),"muted");
       if (items.length>1) {
         const fields=make(box,"div",null,"fields");
-        const opts=items.map(v=>formatResultDate(v)+" · "+summaryValue(v));
+        const opts=items.map(v=>formatResultDate(v)+" · "+resultValue(v));
         const a=selectField(fields,tr("Compare","Comparar"),opts,match===0?1:0,compare);
         const b=selectField(fields,tr("With","Con"),opts,Math.max(match,0),compare);
         const comparison=make(box,"div",null,"scroll");
@@ -905,9 +843,6 @@
       } else make(box,"p",t("noEarlier"));
       make(box,"h3",tr("All measurements","Todas las mediciones"));
       make(box,"div",null,"scroll").append(resultTable(items));
-      const exact = make(box,"details");
-      make(exact,"summary",tr("Original lab values","Valores originales del laboratorio"));
-      make(exact,"div",null,"scroll").append(resultTable(items,true));
     }
 
     function t(key) { return translations[language][key] || translations.en[key] || key; }
@@ -956,12 +891,11 @@
 
     // The sandbox does not implement Patient/$summary. These reads are the
     // sections of an International Patient Summary, scoped to the signed-in patient.
-    async function loadSummary(client) {
+    function loadSummary(client) {
       activeClient=client;
-      const patient = await client.patient.read().catch(() => ({resourceType:"Patient", id:client.patient.id}));
-      const id = String(patient.id || client.patient.id || "").replace(/^Patient\//, "");
+      var id = client.patient.id;
       return Promise.all([
-        Promise.resolve(patient),
+        client.patient.read(),
         search(client, "Condition", id),
         search(client, "AllergyIntolerance", id),
         search(client, "MedicationRequest", id),
@@ -988,63 +922,23 @@
       });
     }
 
-    // Counts only. Do not include patient identifiers or result values.
-    let observationDiagnostics = [];
-    let displayFailure = false;
-    function matchesObservationPatient(item, patientId) {
-      const ref = item.subject?.reference;
-      if (typeof ref !== "string") return false;
-      const match = ref.match(/(?:^|\/)Patient\/([A-Za-z0-9.-]+)(?:\/_history\/[A-Za-z0-9.-]+)?$/);
-      return !!match && match[1] === patientId;
-    }
-
     async function search(client, type, patientId) {
       const base = type + "?patient=" + encodeURIComponent(patientId);
-      if (!patientId || !/^[A-Za-z0-9.-]{1,64}$/.test(String(patientId))) {
-        if (type === "Observation") observationDiagnostics = [{mode:"context", failed:true}];
-        return {items:[], unavailable:true};
-      }
       if (type === "Observation") {
-        observationDiagnostics = [];
-        // Some sandbox servers omit category on returned resources or do not
-        // support sorting. Retain the provenance of a successful lab search.
-        const reference = encodeURIComponent("Patient/" + patientId);
-        const subject = type + "?subject=" + reference;
-        const patientReference = type + "?patient=" + reference;
-        const searches = [
-          {url:base + "&category=laboratory&_sort=-date&_count=100", laboratory:true, mode:"patient"},
-          {url:base + "&category=laboratory&_count=100", laboratory:true, mode:"patient"},
-          {url:subject + "&category=laboratory&_count=100", laboratory:true, mode:"subject"},
-          {url:patientReference + "&category=laboratory&_count=100", laboratory:true, mode:"reference"},
-          {url:subject + "&_count=100", laboratory:false, mode:"subject"},
-          {url:patientReference + "&_count=100", laboratory:false, mode:"reference"},
-          {url:base + "&_sort=-date&_count=100", laboratory:false, mode:"patient"},
-          {url:base, laboratory:false, mode:"patient"}
-        ];
-        let successful = false;
-        let lastResults = [];
-        for (const query of searches) {
-          try {
-            const rows = await readPages(client, query.url, [], 0);
-            successful = true;
-            const received = rows.filter(row => row.resourceType === "Observation");
-            const observations = received.filter(row => matchesObservationPatient(row, String(patientId)));
-            if (rows.partial) observations.partial = true;
-            if (query.laboratory) {
-              observations.forEach(row => {
-                if (!(row.category || []).length) laboratorySearchResults.add(row);
-              });
-            }
-            if (observations.length > lastResults.length) lastResults = observations;
-            const identified = observations.filter(isLaboratoryObservation).length;
-            observationDiagnostics.push({mode:query.mode, laboratory:query.laboratory, returned:received.length, matched:observations.length, identified});
-            if (identified) return {items:observations, unavailable:false};
-          } catch (error) {
-            observationDiagnostics.push({mode:query.mode, laboratory:query.laboratory, failed:true});
-            // Try the next supported search form.
-          }
+        const options = "&_sort=-date&_count=100";
+        // Ask the server for laboratory observations first so newer vital
+        // signs cannot crowd lab results out of the bounded page window.
+        try {
+          const labs = await readPages(client, base + "&category=laboratory" + options, [], 0);
+          if (labs.some(isLaboratoryObservation)) return {items:labs, unavailable:false};
+        } catch (error) {
+          // Some servers do not support category search. Try the broad search.
         }
-        return {items:lastResults, unavailable:!successful};
+        try {
+          return {items:await readPages(client, base + options, [], 0), unavailable:false};
+        } catch (error) {
+          return {items:[], unavailable:true};
+        }
       }
       try {
         return {items:await readPages(client, base + "&_count=20", [], 0), unavailable:false};
@@ -1055,13 +949,8 @@
 
     function readPages(client, url, collected, pageCount) {
       if (!url || pageCount >= 5) { collected.partial=true; return Promise.resolve(collected); }
-      return client.request(url, {flat:false, pageLimit:1}).then(function (bundle) {
-        if (bundle?.resourceType === "OperationOutcome") throw new Error("Search returned an outcome");
-        var rows = Array.isArray(bundle) ? bundle.filter(Boolean)
-          : ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
-        if (!Array.isArray(bundle) && bundle?.resourceType && bundle.resourceType !== "Bundle" && bundle.resourceType !== "OperationOutcome") {
-          rows = [bundle];
-        }
+      return client.request(url).then(function (bundle) {
+        var rows = ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
         var all = collected.concat(rows);
         var next = ((bundle && bundle.link) || []).filter(function (link) { return link.relation === "next"; })[0];
         return next ? readPages(client, next.url, all, pageCount + 1).catch(function () { all.partial=true; return all; }) : all;
@@ -1080,9 +969,7 @@
       fillList("allergies", data.allergies, function (item) { return codeText(item.code); }, data.unavailable.allergies);
       fillList("medications", data.medications, medicationName, data.unavailable.medications);
       fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); }, data.unavailable.immunizations);
-      displayFailure = false;
-      try { groups=buildGroups(data.results); } catch (error) { groups=[]; displayFailure=true; }
-      render();
+      groups=buildGroups(data.results); render();
       try {
         renderPatientSummary(data);
       } catch (error) {
@@ -1207,9 +1094,7 @@
       return wrap;
     }
 
-    const laboratorySearchResults = new WeakSet();
     function isLaboratoryObservation(item) {
-      if (laboratorySearchResults.has(item)) return true;
       const categories = (item.category || []).flatMap(category => [
         category.text, ...(category.coding || []).map(coding => coding.code)
       ]).filter(Boolean).map(value => String(value).trim().toLowerCase());
@@ -1350,7 +1235,7 @@
       }
     }
 
-    function resultTable(items, original = false) {
+    function resultTable(items) {
       var table = document.createElement("table");
       table.className = "history-table";
       var head = document.createElement("thead");
@@ -1366,7 +1251,7 @@
       var body = document.createElement("tbody");
       items.forEach(function (item) {
         var row = document.createElement("tr");
-        [formatResultDate(item), original ? originalResultValue(item) : summaryValue(item), referenceRange(item), interpretationLabel(item), resultStatus(item)].forEach(function (value) {
+        [formatResultDate(item), resultValue(item), referenceRange(item), interpretationLabel(item), resultStatus(item)].forEach(function (value) {
           var cell = document.createElement("td");
           cell.textContent = value;
           row.appendChild(cell);
@@ -1389,7 +1274,7 @@
       return isNaN(date.getTime()) ? value : date.toLocaleDateString(language === "es" ? "es" : "en-US");
     }
 
-    // Round selected display values. Original values, charts and flags
+    // Round only selected overview displays. Histories, charts and flags
     // continue to use the original laboratory values.
     // Convert display values only between known units of the same dimension.
     // Mass and molar concentrations are never interconverted here.
@@ -1472,14 +1357,6 @@
       if (rounded === null) return resultValue(item);
       const unit = displayUnit(displayQuantity(item));
       return rounded + (unit ? " " + unit : "");
-    }
-
-    function originalResultValue(item) {
-      const q = item.valueQuantity;
-      if (!q || q.value == null) return resultValue(item);
-      const unit = displayUnit(q);
-      return (q.comparator || "") + displayNumber(q.value) +
-        (unit ? " " + unit : " · " + tr("Unit not recorded","Unidad no registrada"));
     }
 
     function resultValue(item) {
