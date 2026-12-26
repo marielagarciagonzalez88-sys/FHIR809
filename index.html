@@ -1195,8 +1195,8 @@
         action(name,(stars.has(g.key) ? "★ " : "") + label(g),() => openTest(g));
         const quantity = displayQuantity(item);
         const value = overviewNumber(item) ?? (quantity && quantity.value != null
-          ? (quantity.comparator || "") + displayNumber(quantity.value)
-          : resultValue(item));
+          ? (quantity.comparator || "") + compactNumber(quantity.value, item, quantity)
+          : resultValue(item, true));
         make(row,"td",value);
         make(row,"td",quantity ? displayUnit(quantity) || tr("Unit not recorded","Unidad no registrada") : "—");
         const rangeCell = make(row,"td");
@@ -1447,16 +1447,28 @@
 
     function summaryValue(item) {
       const rounded = overviewNumber(item);
-      if (rounded === null) return resultValue(item);
+      if (rounded === null) return resultValue(item, true);
       const unit = displayUnit(displayQuantity(item));
       return rounded + (unit ? " " + unit : "");
     }
 
+    function displayGuideLimits(item, unit) {
+      if (unit !== "mg/dL") return [];
+      const codes = (item.code?.coding || []).filter(c => c.system === "http://loinc.org").map(c => c.code);
+      const has = list => codes.some(c => list.includes(c));
+      return has(["2345-7","1558-6"]) ? [70,100]
+        : has(["2093-3"]) ? [200]
+        : has(["2085-9"]) ? [40,50]
+        : has(["2089-1","13457-7","18262-6"]) ? [100]
+        : has(["2571-8"]) ? [150,200,500] : [];
+    }
     function compactNumber(value, item, quantity) {
       if (!Number.isFinite(value)) return displayNumber(value);
       const rounded = Number(value.toPrecision(4));
       const range = resolveReferenceRange(item)?.range;
       const unit = quantity?.code || quantity?.unit || "";
+      if (displayGuideLimits(item, unit).some(limit => value !== limit &&
+          ((value < limit && rounded >= limit) || (value > limit && rounded <= limit)))) return displayNumber(value);
       const compatible = bound => {
         const other = bound.code || bound.unit || "";
         if (!unit || !other) return false;
