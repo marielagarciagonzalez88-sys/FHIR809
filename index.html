@@ -472,7 +472,8 @@
 
       // If no interpretation was supplied, use only this result's
       // own laboratory reference range. Never invent a range.
-      const result = item.valueQuantity?.value;
+      const quantity = displayQuantity(item);
+      const result = quantity?.value;
       const resolved = resolveReferenceRange(item);
       const range = resolved && resolved.range;
       if (resolved?.comparisonAllowed === false || item.valueQuantity?.comparator) {
@@ -482,7 +483,7 @@
         return [3,tr("Interpretation unavailable","Interpretación no disponible")];
       }
       // Never compare a result with a reference range expressed in a different unit.
-      const resultUnit = item.valueQuantity?.code || item.valueQuantity?.unit || "";
+      const resultUnit = quantity?.code || quantity?.unit || "";
       const rangeUnit = range.low?.code || range.low?.unit || range.high?.code || range.high?.unit || "";
       // Normalize common equivalent U.S. CBC unit spellings. For example,
       // 10^9/L and 10^3/uL have the same numeric scale.
@@ -494,11 +495,14 @@
           "10*6/ul":"count-10^6-per-ul", "10^6/ul":"count-10^6-per-ul",
           "10*12/l":"count-10^6-per-ul", "10^12/l":"count-10^6-per-ul",
           "10*9/ul":"count-10^9-per-ul", "10^9/ul":"count-10^9-per-ul",
-          "mmol/l":"molar-concentration", "meq/l":"molar-concentration"
         };
+        const monovalent = (item.code?.coding || []).some(c => c.system === "http://loinc.org" && ["2951-2","2823-3","2075-0"].includes(c.code));
+        if (monovalent && ["mmol/l","meq/l"].includes(unit)) return "monovalent-concentration";
         return aliases[unit] || unit;
       };
-      if (rangeUnit && resultUnit && canonicalUnit(rangeUnit) !== canonicalUnit(resultUnit)) {
+      const boundUnits = [range.low,range.high].filter(b => Number.isFinite(b?.value)).map(b => b.code || b.unit || "");
+      if (!rangeUnit || !resultUnit || boundUnits.some(u => !u || canonicalUnit(u) !== canonicalUnit(rangeUnit)) ||
+          canonicalUnit(rangeUnit) !== canonicalUnit(resultUnit)) {
         return [3,tr("Interpretation unavailable","Interpretación no disponible")];
       }
 
@@ -775,8 +779,14 @@
           tr(" · Results use the unit recorded by the lab."," · Los resultados usan la unidad registrada por el laboratorio."),"muted");
       }
       make(box,"p",tr("Laboratory-provided ranges are preferred. A standard range will only be used when verified for the test, unit, and patient context. Missing or unsuitable ranges are not guessed.","Se prefieren los rangos proporcionados por el laboratorio. Solo se utilizará un rango estándar cuando esté verificado para la prueba, la unidad y el contexto del paciente. No se inventan rangos faltantes o inadecuados."),"result-note");
+      const original = items[0].valueQuantity;
+      const shown = displayQuantity(items[0]);
+      if (original && shown && (original.code || original.unit) !== (shown.code || shown.unit)) {
+        make(box,"p",tr("Original lab value","Valor original del laboratorio") + " · " +
+          (original.comparator || "") + displayNumber(original.value) + " " + displayUnit(original),"muted");
+      }
       make(box,"h2",tr("Full history","Historial completo"));
-      if (summaryValue(items[0])!==resultValue(items[0])) make(box,"p",tr("The tables show the original values.","Las tablas muestran los valores originales."),"muted");
+      if (summaryValue(items[0])!==resultValue(items[0])) make(box,"p",tr("History retains full precision. Compatible units may be converted to match the reference range.","El historial conserva la precisión. Las unidades compatibles pueden convertirse para coincidir con el rango."),"muted");
       if (items.length>1) {
         const fields=make(box,"div",null,"fields");
         const opts=items.map(v=>formatResultDate(v)+" · "+resultValue(v));
@@ -1029,7 +1039,7 @@
         circle.setAttribute("cx", x(i)); circle.setAttribute("cy", y(p.value)); circle.setAttribute("r", 5);
         circle.classList.add("chart-point");
         var tip = document.createElementNS(svg.namespaceURI, "title");
-        tip.textContent = formatResultDate(p.item) + ": " + resultValue(p.item);
+        tip.textContent = formatResultDate(p.item) + ": " + displayNumber(p.value) + " " + displayUnit(p.item.valueQuantity);
         circle.appendChild(tip); svg.appendChild(circle);
       });
       [0, points.length - 1].forEach(function (i) {
@@ -1077,7 +1087,7 @@
         const row = make(body,"tr");
         const name = make(row,"td");
         action(name,(stars.has(g.key) ? "★ " : "") + label(g),() => openTest(g));
-        const quantity = item.valueQuantity;
+        const quantity = displayQuantity(item);
         const value = overviewNumber(item) ?? (quantity && quantity.value != null
           ? (quantity.comparator || "") + displayNumber(quantity.value)
           : resultValue(item));
@@ -1226,8 +1236,49 @@
 
     // Round only selected overview displays. Histories, charts and flags
     // continue to use the original laboratory values.
-    function overviewNumber(item) {
+    // Convert display values only between known units of the same dimension.
+    // Mass and molar concentrations are never interconverted here.
+    function unitScale(raw) {
+      const unit = String(raw || "").replace(/\s+/g,"").replace(/[µμ]/g,"u").replace(/\^/g,"*");
+      const scales = {
+        "g/dL":["mass",10000], "g/L":["mass",1000], "mg/dL":["mass",10],
+        "mg/L":["mass",1], "ug/L":["mass",0.001], "ng/L":["mass",0.000001],
+        "ng/mL":["mass",0.001],
+        "mol/L":["molar",1], "mmol/L":["molar",0.001], "umol/L":["molar",0.000001],
+        "10*6/uL":["count",1e12], "10*12/L":["count",1e12], "10*6/L":["count",1e6],
+        "10*3/uL":["count",1e9], "10*9/L":["count",1e9], "10*9/uL":["count",1e15],
+        "cells/uL":["count",1e6], "cells/L":["count",1]
+      };
+      return Object.hasOwn(scales,unit) ? scales[unit] : null;
+    }
+
+    function displayQuantity(item) {
       const q = item.valueQuantity;
+      if (!q || !Number.isFinite(q.value)) return q;
+      const range = resolveReferenceRange(item)?.range;
+      if (!range) return q;
+      const bounds = [range.low,range.high].filter(b => Number.isFinite(b?.value));
+      if (!bounds.length || bounds.some(b => !(b.code || b.unit))) return q;
+      const target = bounds[0];
+      const targetCode = target.code || target.unit;
+      const sourceCode = q.code || q.unit;
+      const from = unitScale(sourceCode), to = unitScale(targetCode);
+      const sameScale = b => {
+        const code = b.code || b.unit;
+        if (code === targetCode) return true;
+        const scale = unitScale(code);
+        return !!(scale && to && scale[0] === to[0] && scale[1] === to[1]);
+      };
+      if (!bounds.every(sameScale)) return q;
+      if (sourceCode === targetCode) return {...q,unit:target.unit || targetCode,code:targetCode};
+      if (!from || !to || from[0] !== to[0]) return q;
+      const value = from[1] === to[1] ? q.value : Number((q.value * (from[1] / to[1])).toPrecision(15));
+      if (!Number.isFinite(value) || (q.value !== 0 && value === 0)) return q;
+      return {...q,value,code:targetCode,unit:target.unit || targetCode};
+    }
+
+    function overviewNumber(item) {
+      const q = displayQuantity(item);
       if (!q || !Number.isFinite(q.value) || q.comparator || Math.abs(q.value) < 1) return null;
       const codes = (item.code?.coding || []).filter(c => c.system === "http://loinc.org").map(c => c.code);
       const unit = q.code || q.unit || "";
@@ -1241,12 +1292,12 @@
     function summaryValue(item) {
       const rounded = overviewNumber(item);
       if (rounded === null) return resultValue(item);
-      const unit = displayUnit(item.valueQuantity);
+      const unit = displayUnit(displayQuantity(item));
       return rounded + (unit ? " " + unit : "");
     }
 
     function resultValue(item) {
-      var quantity = item.valueQuantity;
+      var quantity = displayQuantity(item);
       if (quantity && quantity.value != null) {
         const unit = displayUnit(quantity);
         return (quantity.comparator || "") + displayNumber(quantity.value) +
