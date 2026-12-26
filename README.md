@@ -1,38 +1,103 @@
+
 # LabZenvora
+*Your results. Your health. Your clarity.*
 
-Patient-facing SMART on FHIR laboratory results, trends, and International Patient Summary (IPS) sharing app (English/Spanish).
+LabZenvora is a bilingual (English/Spanish), patient-facing SMART on FHIR R4 educational prototype. It connects to a synthetic patient in the SMART Health IT sandbox and presents laboratory results and other patient-linked health information in a patient-friendly dashboard.
 
-## Launch Instructions
-1. **Starting URL:** Open the deployed `launch.html` page (or `index.html` and click **Sign in**).
-2. **Sandbox / Launcher:** Uses the SMART Health IT R4 sandbox (`https://launch.smarthealthit.org/v/r4/sim/.../fhir`) by default for patient standalone launch.
-3. **Launch Mode:** Patient standalone launch (select or sign in with a synthetic test patient when prompted).
-4. **Public Configuration:** Public client ID `my_web_app` (no client secret). Redirect URI is `index.html` relative to the app root.
-5. **Steps:**
-   1. Open `launch.html` (or click **Sign in** on `index.html`).
-   2. Complete synthetic patient sign-in on the SMART sandbox.
-   3. Review **Home**, **My results**, **Trends**, **Health summary**, and **Profile**.
-   4. Optionally switch language (**Español** / **English**) or create a SMART Health Link after confirming the upload prompt.
-6. **Expected Result:** Patient name and birth date appear in the header, laboratory groups/tables render, and optional sections show recorded items or explicit "No information recorded" / error states.
+- **Live app:** https://marielagarciagonzalez88-sys.github.io/FHIR809/
+- **Repository:** https://github.com/marielagarciagonzalez88-sys/FHIR809
 
-## Requirement 1: Working App and Clear Purpose
-LabZenvora helps patients review recent lab results, compare historical values and charts, filter tests, inspect an IPS-style health summary, and optionally share a SMART Health Link. It extends a basic SMART starter app with bilingual UI, LOINC grouping/reference-range provenance, trend charts, and SHL export.
+> Educational prototype only. Use synthetic sandbox data. LabZenvora does not diagnose, recommend treatment, or replace advice from a healthcare professional. Always review laboratory results with your care team.
 
-## Requirement 2: FHIR Data Retrieval and Use
-After authorization, `loadSummary()` reads `Patient` plus patient-scoped `Condition`, `AllergyIntolerance`, `MedicationRequest`, `Immunization`, and `Observation` (attempting `category=laboratory&_sort=-date&_count=100` with fallback and paged `next` links up to 5 pages). Observations are filtered for `entered-in-error`/cancelled statuses, expanded for CBC components when present, and grouped by code/unit.
+## Launch instructions
 
-## Requirement 3: SMART Workflow and Settings
-- **Launch type:** Patient standalone (`launchOptions` encodes mode `3` for the SMART sandbox).
-- **FHIR server base URL (`iss`):** Encoded SMART Health IT R4 sandbox URL; SMART endpoints are discovered via `fhirclient@3.0.1`.
-- **Client ID:** `my_web_app` (identifies the public browser app; unlike a client secret or access token, it is not confidential and does not authorize API calls on its own).
-- **Scopes:** `launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read`. Granted scopes depend on the authorization server/user consent.
-- **Redirect URI:** `index.html` (resolved against the deployed origin; must match/be accepted by the authorization flow).
-- **Authorize & Ready:** `FHIR.oauth2.authorize()` starts the OAuth2 redirect; `FHIR.oauth2.ready()` completes the code/token exchange and returns the FHIR client.
+| Item | Value |
+| :--- | :--- |
+| First URL to open | `https://marielagarciagonzalez88-sys.github.io/FHIR809/` (welcome page; links to `launch.html` on **Sign in**) |
+| Sandbox | SMART Health IT R4 sandbox (`launch.smarthealthit.org`, synthetic patients only) |
+| Launch mode | Patient standalone launch (no EHR launch context required) |
+| Settings to enter | None for the standard reviewer walkthrough |
 
-## Requirement 4: Accurate and Understandable Information
-Distinguishes lab-reported interpretations from app reference-range comparisons and educational guides, avoids fabricating missing ranges, filters `entered-in-error` records, and surfaces partial/unavailable reads without turning missing allergies into "no known allergies."
+Steps:
+1. Open `https://marielagarciagonzalez88-sys.github.io/FHIR809/` and confirm *A clearer view of your lab results* and **Sign in** appear.
+2. Select **Sign in** to navigate to `launch.html`, which initiates SMART authorization (with optional language toggle between English and Spanish).
+3. On the sandbox login screen, select a synthetic patient record and continue to the app.
+4. Confirm the dashboard shows **Home**, **My results**, **Trends**, **Health summary**, and **Profile**.
+5. Open **My results**, search `718-7` (or another returned test), inspect units, reference ranges, and history, and explore **Trends** where at least two dated numeric measurements with comparable units exist.
+6. Open **Health summary**, toggle English/Spanish, and—if demonstrating the prototype—open **Profile** and select **Create health link** to generate a SMART Health Link and QR code.
 
-## Requirement 5: Responsible Development
-Uses synthetic sandbox data only. No client secrets, passwords, or bearer tokens are stored in the repository (OAuth state/tokens stay in browser session storage via `fhirclient`). Limitations include reliance on third-party CDNs, unverified lab-method dependencies for certain reference intervals, and third-party demo hosting for shared links.
+`health.html` confirms static hosting is being served. If sign-in fails, close the tab and restart from step 1.
 
-## Requirement 6: "Kill the Clipboard" Feature
-Generates a FHIR document `Bundle` (IPS sections: Problems, Allergies, Medications, Immunizations, Results), encrypts it client-side with `jose` (`dir`, `A256GCM`), uploads to the public `api.vaxx.link` SHL demo endpoint after confirmation, and produces a `shlink:/` viewer URL and QR code. Anyone with the link can decrypt/view the synthetic summary, and demo hosting persistence/availability is not guaranteed.
+## Requirement 1: Working app and clear purpose
+- **Who it is for:** Patients reviewing laboratory results and linked health records in English or Spanish.
+- **Problem:** Test names, units, reference ranges, flags, and single-point snapshots make longitudinal changes difficult for patients to interpret.
+- **What patients can do:**
+  - Browse **My results** and open a test's details, units, date, reference information, and interpretation.
+  - Compare earlier measurements in the history view, use the comparison selectors, print/save PDF, and explore **Trends** when comparable dated numeric results are available.
+  - Review recorded conditions, allergies, medication requests, and immunizations in **Health summary**, along with a patient-friendly overview.
+  - Switch between English and Spanish with browser persistence (`localStorage`).
+  - Create an International Patient Summary (IPS) document bundle and share it via an optional SMART Health Link and QR code prototype.
+- **Changes from the starter app:** Moved from a basic single-patient viewer to a bilingual dashboard with grouped lab history, trend charts, CBC component expansion, layered reference-range/flag labeling, clearer missing-data states, and an optional sharing prototype.
+
+## Requirement 2: FHIR data retrieval and use
+**Sandbox:** SMART Health IT R4 sandbox (`launch.smarthealthit.org`), using synthetic patient records.
+
+| Resource / Request | Used for |
+| :--- | :--- |
+| `Patient/{id}` (`client.patient.read()`) | Patient identity, name, birth date, and demographics |
+| `Observation?patient={id}&category=laboratory&_sort=-date&_count=100` (fallback without `category=laboratory` if needed) | Lab results, history, trend charts, and overview counts |
+| `Condition?patient={id}&_count=20` | Recorded conditions in **Health summary** and IPS bundle |
+| `AllergyIntolerance?patient={id}&_count=20` | Recorded allergies in **Health summary** and IPS bundle |
+| `MedicationRequest?patient={id}&_count=20` | Medication requests in **Health summary** and IPS bundle |
+| `Immunization?patient={id}&_count=20` | Immunization records in **Health summary** and IPS bundle |
+
+Clinical resources scope to the authorized patient `{id}` and refer back to `Patient` via `subject` or `patient` references. `readPages()` follows `next` links up to five pages and sets a partial-data warning if pages are truncated or fail. Records marked `entered-in-error` are filtered out of summary lists.
+
+## Requirement 3: SMART workflow and settings
+LabZenvora uses a patient-standalone launch against the SMART Health IT R4 sandbox (`fhirclient@3.0.1`):
+- **Launch type:** Patient standalone (`launchOptions` encodes mode `3` for the SMART sandbox; a query-string `iss` override still allows SMART Launcher entry).
+- **FHIR server base URL (`iss`):** Encoded `https://launch.smarthealthit.org/v/r4/sim/.../fhir` sandbox URL; SMART endpoints are discovered via `fhirclient`.
+- **Client ID:** `my_web_app` (public client identifier; unlike a client secret or access token, it is not confidential).
+- **Scopes:** `launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read`. Granted scopes depend on the authorization server and user consent.
+- **Redirect URI:** `index.html` (resolved relative to the deployed origin).
+- **Authorize & Ready:** `launch.html` starts the OAuth2 redirect with `FHIR.oauth2.authorize()`, and `index.html` completes the code/token exchange and prepares the FHIR client with `FHIR.oauth2.ready()`.
+
+A private-window launch test with synthetic laboratory results passed prior to drafting this README.
+
+## Requirement 4: Accurate and understandable information
+- **Results & precision:** Separates lab-reported flags from app-side comparisons; retains appropriate CBC/sodium precision in overviews and up to four significant digits in history/charts, preserving original values when rounding would cross a compatible reference limit.
+- **Missing data:** Displays *No information recorded* or loading/error messages when data is absent or a request fails. Empty allergy, condition, or observation lists never become "no known allergies" or "no conditions."
+- **Limitations:** Incomplete pages or failed sections trigger a warning banner; educational guides and fallback ranges (including LOINC-keyed guides, University of Iowa examples, and method-dependent markers such as high-sensitivity troponin I) do not replace laboratory-specific intervals or clinical diagnosis.
+
+## Requirement 5: Responsible development
+- **Synthetic data:** The demonstration uses synthetic SMART Health IT R4 sandbox records. Do not use real patient information.
+- **Secret protection & privacy:** No client secrets, passwords, or bearer tokens are stored in the repository (`fhirclient` keeps OAuth state/tokens in browser session storage). The sharing feature uses a public demo service and is intended only for synthetic summaries.
+- **Limitations:** LabZenvora is an educational, read-only prototype. It does not diagnose conditions or recommend treatment. Some interpretations and sharing workflows have not been independently clinically validated.
+
+## Requirement 6: "Kill the Clipboard" feature
+- **Information shared:** Brings together available patient information, conditions, allergies, medication requests, immunizations, and laboratory results in an IPS document bundle.
+- **Patient experience:** Offers a SMART Health Link and QR code for sharing a synthetic summary after confirmation.
+- **Reducing repeated data entry:** A recipient could review a digital summary during intake instead of asking the patient to enter the same information again.
+- **Current status:** Client-side encryption (`jose` / `A256GCM`) and upload to the demo endpoint are implemented, but recipient rendering and clinical interoperability remain unverified. Use synthetic information only.
+
+## Files
+
+| File | Purpose |
+| :--- | :--- |
+| `launch.html` | Bilingual sign-in welcome page |
+| `index.html` | Dashboard, lab history and trends, health summary, and sharing prototype |
+| `health.html` | Static hosting check |
+
+## Diagram
+
+```text
+Browser                launch.html            SMART Sandbox           index.html           FHIR / SHL Services
+  |--- open app -------->|                        |                        |                        |
+  |--- click Sign in --->|--- authorize() ------->|                        |                        |
+  |                      |                        |--- patient login & --->|                        |
+  |                      |                        |    code/token flow     |                        |
+  |                      |                        |                        |--- ready() + GET ----->|
+  |                      |                        |                        |    Patient/Obs/etc.    |
+  |                      |                        |                        |<-- FHIR Bundles -------|
+  |                      |                        |                        |--- optional IPS + ---->|
+  |                      |                        |                        |    A256GCM SHL upload  |
