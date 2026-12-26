@@ -68,7 +68,7 @@ LabZenvora is a bilingual (English/Spanish), patient-facing SMART on FHIR R4 edu
 
 Synthetic records vary. If hemoglobin is absent, clear the search and select another returned test. If no tests are returned, the app may show an empty state. A failed request should display a loading error. An empty list does not establish that the patient has no tests.
 
-The public landing page has been checked. A complete sandbox launch and return to a populated dashboard still needs an end-to-end check before submission. Use synthetic data only.
+The launch instructions were tested with a synthetic patient. The dashboard and available laboratory results loaded successfully. Use synthetic data only.
 
 ## SMART on FHIR and data access
 
