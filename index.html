@@ -1728,7 +1728,7 @@
       var allergies = data.allergies.map(entry);
       var medications = data.medications.map(entry);
       var immunizations = data.immunizations.map(entry);
-      var results = data.results.map(entry);
+      var results = data.results.filter(function (item) { return !isEnteredInError(item); }).map(entry);
       entries = entries.concat(problems, allergies, medications, immunizations, results);
 
       var composition = {
