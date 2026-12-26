@@ -103,6 +103,18 @@ Some records lack values, reference ranges, or interpretation flags. The app dis
 
 The optional sharing feature is a demonstration. Its interoperability and clinical suitability have not been independently validated.
 
+### Recording demonstration
+
+1. Show the synthetic patient's dashboard and explain the educational purpose.
+2. Open a result with a lab-provided range or a clearly labeled app comparison. Explain the difference.
+3. Show a result with missing context, such as a test requiring a lab-specific limit. Explain why the app does not guess.
+4. Open the health summary and explain that missing records do not establish that the patient has no conditions or allergies.
+5. If demonstrating sharing, explain that the feature is a prototype and its clinical suitability has not been independently validated.
+
+Suggested narration
+
+> “LabZenvora uses synthetic sandbox records. It helps patients review results and trends. The app separates lab-reported information from educational comparisons. When a range or clinical context is missing, it explains the limitation. It does not diagnose or recommend treatment.”
+
 ## Run and host the project
 
 This is a static HTML, CSS, and JavaScript project. There is no package installation or build step.
