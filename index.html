@@ -912,8 +912,16 @@
     FHIR.oauth2.ready()
       .then(loadSummary)
       .then(showSummary)
+      .then(function () { sessionStorage.setItem("labzenvora-signed-in", "1"); })
       .catch(function (error) {
-        if (cameBackFromAuth) showError(error);
+        console.error("LabZenvora load failed:", error);
+        if (sessionStorage.getItem("labzenvora-signed-in")) {
+          var node = $("error");
+          node.hidden = false;
+          node.textContent = tr(
+            "Your results could not be reloaded. Your sign-in may have ended. Refresh the page, or sign in again.",
+            "No se pudieron volver a cargar tus resultados. Es posible que tu sesión haya terminado. Actualiza la página o inicia sesión de nuevo.");
+        } else if (cameBackFromAuth) showError(error);
       });
 
     document.getElementById("sign-out").addEventListener("click", function (event) {
