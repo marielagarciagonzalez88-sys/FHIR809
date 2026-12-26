@@ -158,6 +158,7 @@
       <h1 data-i18n="landingHeading">A clearer view of your lab results.</h1>
       <p class="intro" data-i18n="intro">See your latest lab results and compare them with earlier results, all in one place. Sign in with the SMART test patient account to get started.</p>
       <a class="button-link" href="./launch.html" data-i18n="signIn">Sign in</a>
+      <p class="muted">LabZenvora build 2026-12-25 results recovery</p>
     </section>
 
     <section id="record" hidden>
@@ -659,7 +660,48 @@
         render();
       }
     }
+    function resultsDiagnostics(parent) {
+      const details = make(parent,"details",null,"result-note");
+      details.open = true;
+      make(details,"summary",tr("Results troubleshooting","Diagnóstico de resultados"));
+      make(details,"p",tr("This report contains counts only. You can share a screenshot of this box.",
+        "Este informe solo contiene cantidades. Puedes compartir una captura de este recuadro."));
+      if (displayFailure) make(details,"p",tr("Results were returned but the detailed display failed.",
+        "Se devolvieron resultados, pero falló la vista detallada."));
+      for (const attempt of observationDiagnostics) {
+        const mode = attempt.mode === "laboratory" ? tr("Laboratory search","Búsqueda de laboratorio") : tr("General search","Búsqueda general");
+        make(details,"p",mode + " · " + (attempt.failed ? tr("Request failed","La solicitud falló")
+          : tr("Returned ","Recibidos ") + attempt.returned + tr(", recognized as lab ",", reconocidos como laboratorio ") + attempt.identified));
+      }
+      if (!observationDiagnostics.length) make(details,"p",tr("No search status was recorded.","No se registró el estado de búsqueda."));
+    }
+
     function render() {
+      try {
+        if (displayFailure && page < 3) return renderResultsFallback();
+        renderDashboard();
+      } catch (error) {
+        displayFailure = true;
+        renderResultsFallback();
+      }
+    }
+
+    function renderResultsFallback() {
+      const box = $("results");
+      box.hidden = false;
+      box.replaceChildren();
+      make(box,"h2",tr("Results display recovery","Recuperación de resultados"));
+      resultsDiagnostics(box);
+      const list = make(box,"ul");
+      for (const item of (summary?.results || []).filter(isLaboratoryObservation)) {
+        const q = item.valueQuantity;
+        const value = q && Number.isFinite(q.value) ? (q.comparator || "") + displayNumber(q.value) + " " + displayUnit(q)
+          : item.valueString || tr("Value not recorded","Valor no registrado");
+        make(list,"li",(codeText(item.code) || tr("Unnamed test","Prueba sin nombre")) + " · " + value);
+      }
+    }
+
+    function renderDashboard() {
       const nav=$("menu"), box=$("results");
       nav.replaceChildren();
       titles().forEach((title,i)=>{
@@ -674,6 +716,24 @@
       $("warning").textContent=(summary.otherPartial || summary.results.partial || summary.unavailable.results) ? tr("Some records could not be loaded. History and shared summaries may be incomplete.","Faltan datos. El historial y los resúmenes compartidos podrían estar incompletos.") : "";
       $("warning").hidden=!$("warning").textContent;
       if (page>=3) return;
+      if (!groups.length && (observationDiagnostics.length || summary.unavailable.results)) {
+        resultsDiagnostics(box);
+        const unclassified = (summary.results || []).filter(item =>
+          item.resourceType === "Observation" && !(item.category || []).length && !isLaboratoryObservation(item));
+        if (unclassified.length) {
+          const section = make(box,"details",null,"result-note");
+          make(section,"summary",tr("Unclassified observations","Observaciones sin clasificar"));
+          make(section,"p",tr("The server returned these without a category. They may include non-laboratory observations.",
+            "El servidor devolvió estas observaciones sin categoría. Pueden incluir datos que no son de laboratorio."));
+          const list = make(section,"ul");
+          unclassified.slice(0,100).forEach(item => {
+            const q = item.valueQuantity;
+            const value = q && Number.isFinite(q.value) ? (q.comparator || "") + displayNumber(q.value) + " " + displayUnit(q)
+              : item.valueString || tr("Value not recorded","Valor no registrado");
+            make(list,"li",(codeText(item.code) || tr("Unnamed test","Prueba sin nombre")) + " · " + value);
+          });
+        }
+      }
       if (!page && !selected) {
         const welcome=make(box,"section",null,"home-welcome");
         make(welcome,"p",tr("WELCOME TO LABZENVORA","BIENVENIDO A LABZENVORA"),"eyebrow");
@@ -922,9 +982,13 @@
       });
     }
 
+    // Counts only. Do not include patient identifiers or result values.
+    let observationDiagnostics = [];
+    let displayFailure = false;
     async function search(client, type, patientId) {
       const base = type + "?patient=" + encodeURIComponent(patientId);
       if (type === "Observation") {
+        observationDiagnostics = [];
         // Some sandbox servers omit category on returned resources or do not
         // support sorting. Retain the provenance of a successful lab search.
         const searches = [
@@ -946,9 +1010,12 @@
                 if (!(row.category || []).length) laboratorySearchResults.add(row);
               });
             }
-            lastResults = observations;
-            if (observations.some(isLaboratoryObservation)) return {items:observations, unavailable:false};
+            if (observations.length > lastResults.length) lastResults = observations;
+            const identified = observations.filter(isLaboratoryObservation).length;
+            observationDiagnostics.push({mode:query.laboratory ? "laboratory" : "all", returned:observations.length, identified});
+            if (identified) return {items:observations, unavailable:false};
           } catch (error) {
+            observationDiagnostics.push({mode:query.laboratory ? "laboratory" : "all", failed:true});
             // Try the next supported search form.
           }
         }
@@ -988,7 +1055,9 @@
       fillList("allergies", data.allergies, function (item) { return codeText(item.code); }, data.unavailable.allergies);
       fillList("medications", data.medications, medicationName, data.unavailable.medications);
       fillList("immunizations", data.immunizations, function (item) { return codeText(item.vaccineCode); }, data.unavailable.immunizations);
-      groups=buildGroups(data.results); render();
+      displayFailure = false;
+      try { groups=buildGroups(data.results); } catch (error) { groups=[]; displayFailure=true; }
+      render();
       try {
         renderPatientSummary(data);
       } catch (error) {
