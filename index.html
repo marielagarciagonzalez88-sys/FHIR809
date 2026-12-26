@@ -951,11 +951,39 @@
           : resultValue(item);
         make(row,"td",value);
         make(row,"td",quantity ? displayUnit(quantity) || tr("Unit not recorded","Unidad no registrada") : "—");
-        make(row,"td",referenceRange(item));
+        const rangeCell = make(row,"td");
+        reportRangeCell(rangeCell,item);
         make(row,"td",interpretationLabel(item));
         make(row,"td",formatResultDate(item));
       });
       return wrap;
+    }
+
+    function reportRangeCell(cell,item) {
+      const resolved = resolveReferenceRange(item);
+      if (!resolved) {
+        make(cell,"span",t("rangeNotSupplied"));
+        make(cell,"small",t("noVerifiedRange"),"muted");
+        return;
+      }
+      const range = resolved.range;
+      const low = range.low?.value;
+      const high = range.high?.value;
+      const lowUnit = displayUnit(range.low || {});
+      const highUnit = displayUnit(range.high || {});
+      const withUnit = (value,unit) => displayNumber(value) + (unit ? " " + unit : "");
+      let limits = "";
+      if (Number.isFinite(low) && Number.isFinite(high)) {
+        limits = lowUnit === highUnit
+          ? displayNumber(low) + "–" + withUnit(high,highUnit)
+          : withUnit(low,lowUnit) + " – " + withUnit(high,highUnit);
+      } else if (Number.isFinite(low)) limits = "≥ " + withUnit(low,lowUnit);
+      else if (Number.isFinite(high)) limits = "≤ " + withUnit(high,highUnit);
+      make(cell,"span",limits || range.text || t("rangeNotSupplied"));
+      if (limits && range.text) make(cell,"small",range.text,"muted");
+      const source = resolved.source === "lab" ? t("labRangeSource")
+        : resolved.sourceName || t("standardRangeSource");
+      make(cell,"small",source,"muted");
     }
 
     function resultTable(items) {
