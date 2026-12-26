@@ -1337,7 +1337,16 @@
       const codes = (item.code?.coding || []).filter(c => c.system === "http://loinc.org").map(c => c.code);
       const unit = q.code || q.unit || "";
       const mgDl = ["2345-7","2093-3","2085-9","2571-8","2089-1","13457-7","18262-6"];
-      const eligible = (unit === "mg/dL" && codes.some(c => mgDl.includes(c))) ||
+      // Whole-number overview for CBC results. Detail and history retain precision.
+      const countCodes = ["777-3","26515-7","6690-2","26464-8","789-8","26453-1"];
+      const cbcUnits = {
+        "718-7":["g/dL","g/L"], "4544-3":["%"], "20570-8":["%"],
+        "787-2":["fL"], "785-6":["pg"], "786-4":["g/dL","g/L"],
+        "788-0":["%"], "21000-5":["fL"], "32623-1":["fL"]
+      };
+      const cbc = codes.some(c => (countCodes.includes(c) && unitScale(unit)?.[0] === "count") ||
+        (Object.hasOwn(cbcUnits,c) && cbcUnits[c].includes(unit)));
+      const eligible = cbc || (unit === "mg/dL" && codes.some(c => mgDl.includes(c))) ||
         (["mmol/L","meq/L","mEq/L"].includes(unit) && codes.includes("2951-2"));
       if (!eligible || Number.isInteger(q.value)) return null;
       return displayNumber(Math.round(q.value));
