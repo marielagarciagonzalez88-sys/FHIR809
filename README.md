@@ -116,3 +116,4 @@ A private-window launch test with synthetic laboratory results passed prior to d
 | `README.md` | Launch instructions and credential requirement notes |
 | `health.html` | Static hosting check |
 | `index.html` | Dashboard, lab history and trends, health summary, and sharing prototype |
+| `launch.html` | Bilingual sign-in welcome page |
