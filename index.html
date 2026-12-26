@@ -57,6 +57,11 @@
     .history-table { width:100%; border-collapse:collapse; margin-top:.65rem; }
     .history-table th,.history-table td { text-align:left; padding:.55rem .45rem; border-bottom:1px solid var(--line); }
     .history-table th { color:var(--muted); font-size:.85rem; }
+    .lab-report { width:100%; border-collapse:collapse; background:var(--paper); }
+    .lab-report th,.lab-report td { border:1px solid var(--line); padding:.55rem .65rem; text-align:left; vertical-align:top; }
+    .lab-report th { background:var(--mint); color:var(--teal-dark); }
+    .lab-report .quiet { padding:.15rem .25rem; text-decoration:underline; }
+    .lab-report-wrap { overflow-x:auto; margin:.65rem 0 1rem; }
     .record-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; }
     .record-card { padding:1.2rem; }
     .record-card ul { margin:.65rem 0 0; padding-left:1.15rem; }
@@ -600,6 +605,10 @@
           const head=make(section,"h3",title);
           make(head,"span",subset.length);
           const limit=page || filters.query.trim() ? subset.length : 3;
+          if (page===1) {
+            section.append(labReportTable(subset, g => navigate(page,g)));
+            return;
+          }
           for (const {g,item} of subset.slice(0,limit)) {
           const row=action(section,"",()=>navigate(page,g),"lab");
           const name=make(row,"span",(stars.has(g.key)?"★ ":"")+label(g));
@@ -917,6 +926,36 @@
       if (categories.length) return false;
       return (item.code?.coding || []).some(coding =>
         coding.system === "http://loinc.org" && catalog.some(test => test[0] === coding.code));
+    }
+
+    function labReportTable(matches, openTest) {
+      const wrap = document.createElement("div");
+      wrap.className = "lab-report-wrap";
+      const table = make(wrap,"table",null,"lab-report");
+      const head = make(table,"thead");
+      const header = make(head,"tr");
+      [tr("Test","Prueba"),tr("Result","Resultado"),tr("Units","Unidades"),
+       tr("Reference range","Rango de referencia"),tr("Flag / interpretation","Señal / interpretación"),
+       tr("Date","Fecha")].forEach(title => {
+        const cell = make(header,"th",title);
+        cell.scope = "col";
+      });
+      const body = make(table,"tbody");
+      matches.forEach(({g,item}) => {
+        const row = make(body,"tr");
+        const name = make(row,"td");
+        action(name,(stars.has(g.key) ? "★ " : "") + label(g),() => openTest(g));
+        const quantity = item.valueQuantity;
+        const value = quantity && quantity.value != null
+          ? (quantity.comparator || "") + displayNumber(quantity.value)
+          : resultValue(item);
+        make(row,"td",value);
+        make(row,"td",quantity ? displayUnit(quantity) || tr("Unit not recorded","Unidad no registrada") : "—");
+        make(row,"td",referenceRange(item));
+        make(row,"td",interpretationLabel(item));
+        make(row,"td",formatResultDate(item));
+      });
+      return wrap;
     }
 
     function resultTable(items) {
