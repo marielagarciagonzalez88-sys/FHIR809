@@ -43,7 +43,7 @@ The clinical resources refer back to the selected Patient. For example, `Observa
 
 **Patient experience:** After a successful launch, the dashboard displays the selected synthetic patient’s available results and health information. My private-window test returned to the dashboard with laboratory results.
 
-**Presentation:** I will show the project’s SMART workflow in the source code and explain the confirmed settings in my own words.
+**How the workflow connects to the dashboard:** After the patient signs in through the sandbox, LabZenvora uses the selected patient’s available FHIR records. Patient information identifies the record, Observations supply laboratory results and history, and the other clinical resources populate Health summary. If a request fails or records are missing, the app indicates that the information was not loaded or recorded.
 
 ## Requirement 4: Accurate and understandable information
 
