@@ -293,6 +293,24 @@
       ["3016-3",7,"TSH","TSH","A hormone that signals the thyroid to make hormones.","Hormona que estimula la producción de hormonas tiroideas."],
       ["5803-2",8,"Urine pH","pH de la orina","Measures how acidic or alkaline urine is.","Mide la acidez o alcalinidad de la orina."]
     ];
+    // Common display units for education only. Recorded quantities retain
+    // the unit supplied by each Observation and are never relabeled.
+    const commonLabUnits = {
+          "718-7": "g/dL",
+          "6690-2": "×10³/µL",
+          "777-3": "×10³/µL",
+          "2345-7": "mg/dL",
+          "2951-2": "mmol/L",
+          "2093-3": "mg/dL",
+          "2085-9": "mg/dL",
+          "2571-8": "mg/dL",
+          "4548-4": "%",
+          "2160-0": "mg/dL",
+          "1742-6": "U/L",
+          "3016-3": "mIU/L",
+          "5803-2": "pH (unitless scale)"
+    };
+
     const flags = {
       N:[1,"Normal","Normal"], H:[2,"High","Alto"], L:[2,"Low","Bajo"], A:[2,"Abnormal","Anormal"],
       HH:[2,"Critical high","Alto crítico"],LL:[2,"Critical low","Bajo crítico"],AA:[2,"Critical abnormal","Anormal crítico"],
@@ -613,7 +631,12 @@
       make(box,"p",categories()[g.panel],"eyebrow");
       make(box,"p",g.raw,"muted");
       make(box,"p",tr("Latest","Último")+" · "+formatResultDate(items[0])+" · "+summaryValue(items[0])+" · "+interpretationLabel(items[0]),"result-current");
-      if (g.info) make(box,"p",tr(g.info[4],g.info[5]));
+      if (g.info) {
+        make(box,"p",tr(g.info[4],g.info[5]));
+        const commonUnit = commonLabUnits[g.info[0]];
+        if (commonUnit) make(box,"p",tr("Common unit: ","Unidad habitual: ") + commonUnit +
+          tr(" · Results use the unit recorded by the lab."," · Los resultados usan la unidad registrada por el laboratorio."),"muted");
+      }
       make(box,"p",tr("Laboratory-provided ranges are preferred. A standard range will only be used when verified for the test, unit, and patient context. Missing or unsuitable ranges are not guessed.","Se prefieren los rangos proporcionados por el laboratorio. Solo se utilizará un rango estándar cuando esté verificado para la prueba, la unidad y el contexto del paciente. No se inventan rangos faltantes o inadecuados."),"result-note");
       make(box,"h2",tr("Full history","Historial completo"));
       if (summaryValue(items[0])!==resultValue(items[0])) make(box,"p",tr("≈ means rounded. The tables show the original values.","≈ indica redondeo. Las tablas muestran los valores originales."),"muted");
@@ -943,7 +966,8 @@
       var quantity = item.valueQuantity;
       if (quantity && quantity.value != null) {
         const unit = displayUnit(quantity);
-        return (quantity.comparator || "") + displayNumber(quantity.value) + (unit ? " " + unit : "");
+        return (quantity.comparator || "") + displayNumber(quantity.value) +
+          (unit ? " " + unit : " · " + tr("Unit not recorded","Unidad no registrada"));
       }
       if (item.valueString) return item.valueString;
       if (item.valueCodeableConcept) return codeText(item.valueCodeableConcept);
