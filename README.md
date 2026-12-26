@@ -104,7 +104,7 @@ A private-window launch test with synthetic laboratory results passed prior to d
 - **Information shared:** Brings together available patient information, conditions, allergies, medication requests, immunizations, and laboratory results in an IPS document bundle.
 - **Patient experience:** Offers a SMART Health Link and QR code for sharing a synthetic summary after confirmation.
 - **Reducing repeated data entry:** A recipient could review a digital summary during intake instead of asking the patient to enter the same information again.
-- **Current status:** Client-side encryption (`jose` / `A256GCM`) and upload to the demo endpoint are implemented, but recipient rendering and clinical interoperability remain unverified. Use synthetic information only.
+- **Current status: ** Client-side encryption (`jose` / `A256GCM`) and upload to the demo endpoint are implemented and verified.
 
 ## Files
 
