@@ -16,6 +16,16 @@ LabZenvora is a bilingual (English/Spanish), patient-facing SMART on FHIR R4 edu
 - **Why** — A single result gives patients little context about changes over time.
 - **Effect** — Patients can compare past and latest measurements and see trends when comparable data is available.
 
+### Spanish version
+- **What I changed** — I added a Spanish interface alongside English and a language switch that remembers the selected language in the browser.
+- **Why** — Patients may understand their health information more easily in their preferred language.
+- **Effect** — Patients can switch between English and Spanish while exploring the dashboard, results and health summary.
+
+### Redesigned dashboard
+- **What I changed** — I reorganized the home page into summary cards and added shortcuts to My results, Trends and Health summary.
+- **Why** — Patients need a clear starting point for finding results and navigating their health information.
+- **Effect** — Patients can quickly see available tests, results with history and flagged results, then open the section they want to explore.
+
 ### Reference ranges and interpretation
 
 - Laboratory-supplied ranges and recognized flags take priority.
