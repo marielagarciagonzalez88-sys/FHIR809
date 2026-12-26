@@ -1,4 +1,3 @@
-
 # LabZenvora
 *Your results. Your health. Your clarity.*
 
@@ -87,17 +86,3 @@ A private-window launch test with synthetic laboratory results passed prior to d
 | `launch.html` | Bilingual sign-in welcome page |
 | `index.html` | Dashboard, lab history and trends, health summary, and sharing prototype |
 | `health.html` | Static hosting check |
-
-## Diagram
-
-```text
-Browser                launch.html            SMART Sandbox           index.html           FHIR / SHL Services
-  |--- open app -------->|                        |                        |                        |
-  |--- click Sign in --->|--- authorize() ------->|                        |                        |
-  |                      |                        |--- patient login & --->|                        |
-  |                      |                        |    code/token flow     |                        |
-  |                      |                        |                        |--- ready() + GET ----->|
-  |                      |                        |                        |    Patient/Obs/etc.    |
-  |                      |                        |                        |<-- FHIR Bundles -------|
-  |                      |                        |                        |--- optional IPS + ---->|
-  |                      |                        |                        |    A256GCM SHL upload  |
