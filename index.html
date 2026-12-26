@@ -895,7 +895,7 @@
       activeClient=client;
       var id = client.patient.id;
       return Promise.all([
-        client.patient.read(),
+        client.patient.read().catch(() => ({resourceType:"Patient", id})),
         search(client, "Condition", id),
         search(client, "AllergyIntolerance", id),
         search(client, "MedicationRequest", id),
@@ -925,20 +925,34 @@
     async function search(client, type, patientId) {
       const base = type + "?patient=" + encodeURIComponent(patientId);
       if (type === "Observation") {
-        const options = "&_sort=-date&_count=100";
-        // Ask the server for laboratory observations first so newer vital
-        // signs cannot crowd lab results out of the bounded page window.
-        try {
-          const labs = await readPages(client, base + "&category=laboratory" + options, [], 0);
-          if (labs.some(isLaboratoryObservation)) return {items:labs, unavailable:false};
-        } catch (error) {
-          // Some servers do not support category search. Try the broad search.
+        // Some sandbox servers omit category on returned resources or do not
+        // support sorting. Retain the provenance of a successful lab search.
+        const searches = [
+          {url:base + "&category=laboratory&_sort=-date&_count=100", laboratory:true},
+          {url:base + "&category=laboratory&_count=100", laboratory:true},
+          {url:base + "&_sort=-date&_count=100", laboratory:false},
+          {url:base, laboratory:false}
+        ];
+        let successful = false;
+        let lastResults = [];
+        for (const query of searches) {
+          try {
+            const rows = await readPages(client, query.url, [], 0);
+            successful = true;
+            const observations = rows.filter(row => row.resourceType === "Observation");
+            if (rows.partial) observations.partial = true;
+            if (query.laboratory) {
+              observations.forEach(row => {
+                if (!(row.category || []).length) laboratorySearchResults.add(row);
+              });
+            }
+            lastResults = observations;
+            if (observations.some(isLaboratoryObservation)) return {items:observations, unavailable:false};
+          } catch (error) {
+            // Try the next supported search form.
+          }
         }
-        try {
-          return {items:await readPages(client, base + options, [], 0), unavailable:false};
-        } catch (error) {
-          return {items:[], unavailable:true};
-        }
+        return {items:lastResults, unavailable:!successful};
       }
       try {
         return {items:await readPages(client, base + "&_count=20", [], 0), unavailable:false};
@@ -950,7 +964,12 @@
     function readPages(client, url, collected, pageCount) {
       if (!url || pageCount >= 5) { collected.partial=true; return Promise.resolve(collected); }
       return client.request(url).then(function (bundle) {
-        var rows = ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
+        if (bundle?.resourceType === "OperationOutcome") throw new Error("Search returned an outcome");
+        var rows = Array.isArray(bundle) ? bundle.filter(Boolean)
+          : ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
+        if (!Array.isArray(bundle) && bundle?.resourceType && bundle.resourceType !== "Bundle" && bundle.resourceType !== "OperationOutcome") {
+          rows = [bundle];
+        }
         var all = collected.concat(rows);
         var next = ((bundle && bundle.link) || []).filter(function (link) { return link.relation === "next"; })[0];
         return next ? readPages(client, next.url, all, pageCount + 1).catch(function () { all.partial=true; return all; }) : all;
@@ -1094,7 +1113,9 @@
       return wrap;
     }
 
+    const laboratorySearchResults = new WeakSet();
     function isLaboratoryObservation(item) {
+      if (laboratorySearchResults.has(item)) return true;
       const categories = (item.category || []).flatMap(category => [
         category.text, ...(category.coding || []).map(coding => coding.code)
       ]).filter(Boolean).map(value => String(value).trim().toLowerCase());
