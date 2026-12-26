@@ -158,7 +158,7 @@
       <h1 data-i18n="landingHeading">A clearer view of your lab results.</h1>
       <p class="intro" data-i18n="intro">See your latest lab results and compare them with earlier results, all in one place. Sign in with the SMART test patient account to get started.</p>
       <a class="button-link" href="./launch.html" data-i18n="signIn">Sign in</a>
-      <p class="muted">LabZenvora build 2026-12-25 results recovery</p>
+      <p class="muted">LabZenvora build 2026-12-25 patient-reference recovery</p>
     </section>
 
     <section id="record" hidden>
@@ -669,9 +669,14 @@
       if (displayFailure) make(details,"p",tr("Results were returned but the detailed display failed.",
         "Se devolvieron resultados, pero falló la vista detallada."));
       for (const attempt of observationDiagnostics) {
-        const mode = attempt.mode === "laboratory" ? tr("Laboratory search","Búsqueda de laboratorio") : tr("General search","Búsqueda general");
+        const scope = attempt.laboratory ? tr("Laboratory search","Búsqueda de laboratorio") : tr("General search","Búsqueda general");
+        const variant = attempt.mode === "subject" ? tr("subject reference","referencia subject")
+          : attempt.mode === "reference" ? tr("patient reference","referencia patient")
+          : attempt.mode === "context" ? tr("missing patient context","falta el contexto del paciente")
+          : tr("patient ID","ID del paciente");
+        const mode = scope + " (" + variant + ")";
         make(details,"p",mode + " · " + (attempt.failed ? tr("Request failed","La solicitud falló")
-          : tr("Returned ","Recibidos ") + attempt.returned + tr(", recognized as lab ",", reconocidos como laboratorio ") + attempt.identified));
+          : tr("Returned ","Recibidos ") + attempt.returned + tr(", matching patient ",", coinciden con el paciente ") + attempt.matched + tr(", recognized as lab ",", reconocidos como laboratorio ") + attempt.identified));
       }
       if (!observationDiagnostics.length) make(details,"p",tr("No search status was recorded.","No se registró el estado de búsqueda."));
     }
@@ -951,11 +956,12 @@
 
     // The sandbox does not implement Patient/$summary. These reads are the
     // sections of an International Patient Summary, scoped to the signed-in patient.
-    function loadSummary(client) {
+    async function loadSummary(client) {
       activeClient=client;
-      var id = client.patient.id;
+      const patient = await client.patient.read().catch(() => ({resourceType:"Patient", id:client.patient.id}));
+      const id = String(patient.id || client.patient.id || "").replace(/^Patient\//, "");
       return Promise.all([
-        client.patient.read().catch(() => ({resourceType:"Patient", id})),
+        Promise.resolve(patient),
         search(client, "Condition", id),
         search(client, "AllergyIntolerance", id),
         search(client, "MedicationRequest", id),
@@ -985,17 +991,35 @@
     // Counts only. Do not include patient identifiers or result values.
     let observationDiagnostics = [];
     let displayFailure = false;
+    function matchesObservationPatient(item, patientId) {
+      const ref = item.subject?.reference;
+      if (typeof ref !== "string") return false;
+      const match = ref.match(/(?:^|\/)Patient\/([A-Za-z0-9.-]+)(?:\/_history\/[A-Za-z0-9.-]+)?$/);
+      return !!match && match[1] === patientId;
+    }
+
     async function search(client, type, patientId) {
       const base = type + "?patient=" + encodeURIComponent(patientId);
+      if (!patientId || !/^[A-Za-z0-9.-]{1,64}$/.test(String(patientId))) {
+        if (type === "Observation") observationDiagnostics = [{mode:"context", failed:true}];
+        return {items:[], unavailable:true};
+      }
       if (type === "Observation") {
         observationDiagnostics = [];
         // Some sandbox servers omit category on returned resources or do not
         // support sorting. Retain the provenance of a successful lab search.
+        const reference = encodeURIComponent("Patient/" + patientId);
+        const subject = type + "?subject=" + reference;
+        const patientReference = type + "?patient=" + reference;
         const searches = [
-          {url:base + "&category=laboratory&_sort=-date&_count=100", laboratory:true},
-          {url:base + "&category=laboratory&_count=100", laboratory:true},
-          {url:base + "&_sort=-date&_count=100", laboratory:false},
-          {url:base, laboratory:false}
+          {url:base + "&category=laboratory&_sort=-date&_count=100", laboratory:true, mode:"patient"},
+          {url:base + "&category=laboratory&_count=100", laboratory:true, mode:"patient"},
+          {url:subject + "&category=laboratory&_count=100", laboratory:true, mode:"subject"},
+          {url:patientReference + "&category=laboratory&_count=100", laboratory:true, mode:"reference"},
+          {url:subject + "&_count=100", laboratory:false, mode:"subject"},
+          {url:patientReference + "&_count=100", laboratory:false, mode:"reference"},
+          {url:base + "&_sort=-date&_count=100", laboratory:false, mode:"patient"},
+          {url:base, laboratory:false, mode:"patient"}
         ];
         let successful = false;
         let lastResults = [];
@@ -1003,7 +1027,8 @@
           try {
             const rows = await readPages(client, query.url, [], 0);
             successful = true;
-            const observations = rows.filter(row => row.resourceType === "Observation");
+            const received = rows.filter(row => row.resourceType === "Observation");
+            const observations = received.filter(row => matchesObservationPatient(row, String(patientId)));
             if (rows.partial) observations.partial = true;
             if (query.laboratory) {
               observations.forEach(row => {
@@ -1012,10 +1037,10 @@
             }
             if (observations.length > lastResults.length) lastResults = observations;
             const identified = observations.filter(isLaboratoryObservation).length;
-            observationDiagnostics.push({mode:query.laboratory ? "laboratory" : "all", returned:observations.length, identified});
+            observationDiagnostics.push({mode:query.mode, laboratory:query.laboratory, returned:received.length, matched:observations.length, identified});
             if (identified) return {items:observations, unavailable:false};
           } catch (error) {
-            observationDiagnostics.push({mode:query.laboratory ? "laboratory" : "all", failed:true});
+            observationDiagnostics.push({mode:query.mode, laboratory:query.laboratory, failed:true});
             // Try the next supported search form.
           }
         }
@@ -1030,7 +1055,7 @@
 
     function readPages(client, url, collected, pageCount) {
       if (!url || pageCount >= 5) { collected.partial=true; return Promise.resolve(collected); }
-      return client.request(url).then(function (bundle) {
+      return client.request(url, {flat:false, pageLimit:1}).then(function (bundle) {
         if (bundle?.resourceType === "OperationOutcome") throw new Error("Search returned an outcome");
         var rows = Array.isArray(bundle) ? bundle.filter(Boolean)
           : ((bundle && bundle.entry) || []).map(function (entry) { return entry.resource; }).filter(Boolean);
