@@ -59,7 +59,7 @@ The clinical resources refer back to the selected Patient. For example, `Observa
 
 **Limitations:** LabZenvora is an educational prototype. Results may be incomplete, and some interpretations require laboratory-specific information. The sharing prototype has not been independently clinically validated.
 
-**Presentation:** I will describe the project’s actual privacy practices without exposing private information.
+**Privacy:** LabZenvora is intended for synthetic patient data. The optional sharing prototype uses a public demo service and is intended only for synthetic summaries.
 
 ## Requirement 6: Kill the Clipboard
 
@@ -67,7 +67,7 @@ The clinical resources refer back to the selected Patient. For example, `Observa
 
 **Current limitations:** The recipient experience and clinical suitability have not been independently validated. In the recording, I will show the recipient view if it works and explain any remaining limitations.
 
-The README supports the recording. The recording must show and explain the applicable features.
+
 
 ## What I changed from the starter app
 
