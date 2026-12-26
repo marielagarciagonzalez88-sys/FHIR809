@@ -72,7 +72,7 @@ The public client ID is `my_web_app`. It identifies LabZenvora to the SMART syst
 
 Synthetic records vary. If hemoglobin is absent, clear the search and select another returned test. If no tests are returned, the app may show an empty state. A failed request should display a loading error. An empty list does not establish that the patient has no tests.
 
-The launch instructions were tested with a synthetic patient. The dashboard and available laboratory results loaded successfully. Use synthetic data only.
+The launch instructions were tested in a private browser window with a synthetic patient. The dashboard and available laboratory results loaded successfully. Use synthetic data only.
 
 ## SMART on FHIR and data access
 
