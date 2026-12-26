@@ -55,6 +55,10 @@ LabZenvora is a bilingual (English/Spanish), patient-facing SMART on FHIR R4 edu
 - **Launch type** — Patient standalone
 - **Test data** — Synthetic patient records only
 
+### App identifier
+
+The public client ID is `my_web_app`. It identifies LabZenvora to the SMART system, like a name tag for the application.
+
 ### Reviewer walkthrough
 
 1. Open the starting URL. The welcome page should display **A clearer view of your lab results** and **Sign in**.
