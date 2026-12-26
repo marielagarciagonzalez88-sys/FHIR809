@@ -291,6 +291,7 @@
       ["718-7",1,"Hemoglobin","Hemoglobina","A protein that carries oxygen in red blood cells.","Proteína que transporta oxígeno en los glóbulos rojos."],
       ["6690-2",1,"White blood cells","Glóbulos blancos","These cells help fight infections.","Estas células ayudan a combatir infecciones."],
       ["777-3",1,"Platelets","Plaquetas","Platelets help blood clot.","Las plaquetas ayudan a coagular la sangre."],
+      ["26515-7",1,"Platelet count","Recuento de plaquetas","Platelets help blood clot.","Las plaquetas ayudan a coagular la sangre."],
       ["2345-7",2,"Glucose","Glucosa","Measures sugar in the blood. Meals can affect the result.","Mide el azúcar en la sangre. Las comidas pueden afectar el resultado."],
       ["2951-2",2,"Sodium","Sodio","A mineral that helps regulate fluid balance.","Mineral que ayuda a regular el equilibrio de líquidos."],
       ["2093-3",3,"Total cholesterol","Colesterol total","Measures cholesterol carried in your blood.","Mide el colesterol que circula en la sangre."],
@@ -454,9 +455,17 @@
       return guide;
     }
 
+    function labInterpretationCode(item) {
+      const codes = (item.interpretation || []).flatMap(entry => entry.coding || [])
+        .filter(c => !c.system || c.system === "http://terminology.hl7.org/CodeSystem/v3-ObservationInterpretation")
+        .map(c => c.code).filter(c => Object.hasOwn(flags,c));
+      const priority = ["HH","LL","AA","H","L","A","POS","NEG","N"];
+      return priority.find(c => codes.includes(c)) || null;
+    }
+
     function interpretationSource(item) {
-      const code = item.interpretation?.[0]?.coding?.[0]?.code;
-      if (Object.hasOwn(flags, code)) return "lab";
+      const code = labInterpretationCode(item);
+      if (code) return "lab";
       const [kind] = interpretation(item);
       return kind === 1 || kind === 2 ? "app" : null;
     }
@@ -470,6 +479,10 @@
           : range?.sourceName || tr("standard reference range","rango de referencia estándar");
         return text + " · " + tr("App calculated","Calculado por la aplicación") + " (" + name + ")";
       }
+      if ((item.code?.coding || []).some(c => c.system === "http://loinc.org" && ["58410-2","57021-8"].includes(c.code)) &&
+          !Object.keys(item).some(k => /^value[A-Z]/.test(k))) {
+        return tr("Panel — review individual results","Panel: revisa los resultados individuales");
+      }
       const guide = lipidGuide(item) || otherTestGuide(item);
       if (guide?.label) return guide.label + " · " + tr("App guide comparison","Comparación con guía de la aplicación");
       if (guide?.status) return guide.status;
@@ -477,8 +490,8 @@
     }
     function interpretation(item) {
       // Prefer the interpretation supplied by the laboratory.
-      const coding = item.interpretation?.[0]?.coding?.[0];
-      const known = Object.hasOwn(flags,coding?.code) ? flags[coding.code] : null;
+      const code = labInterpretationCode(item);
+      const known = code ? flags[code] : null;
       if (known) return [known[0],tr(known[1],known[2])];
 
       // If no interpretation was supplied, use only this result's
@@ -556,9 +569,25 @@
         useGrouping: false
       }).format(Number(value));
     }
+    function expandCbcComponents(item) {
+      const panel = (item.code?.coding || []).some(c => c.system === "http://loinc.org" &&
+        ["58410-2","57021-8"].includes(c.code));
+      if (!panel || !Array.isArray(item.component)) return [item];
+      const components = item.component.filter(c => c.code && Object.keys(c).some(k => /^value[A-Z]/.test(k)));
+      if (!components.length) return [item];
+      // Components have their own ranges and flags. Never inherit the panel's.
+      const rows = components.map(c => ({
+        resourceType:"Observation", id:item.id, meta:item.meta, status:item.status,
+        category:item.category, subject:item.subject, effectiveDateTime:item.effectiveDateTime,
+        effectivePeriod:item.effectivePeriod, issued:item.issued, ...c
+      }));
+      if (Object.keys(item).some(k => /^value[A-Z]/.test(k))) rows.unshift(item);
+      return rows;
+    }
+
     function buildGroups(items) {
       const groups = new Map();
-      items.filter(isLaboratoryObservation).forEach((item,i)=>{
+      items.filter(isLaboratoryObservation).flatMap(expandCbcComponents).forEach((item,i)=>{
         if (["cancelled","entered-in-error"].includes(item.status)) return;
         const codes = item.code?.coding || [];
         const loinc = codes.find(c=>c.system==="http://loinc.org" && c.code);
@@ -1074,7 +1103,7 @@
       // observations, recognize only LOINC codes in the app's lab catalog.
       if (categories.length) return false;
       return (item.code?.coding || []).some(coding =>
-        coding.system === "http://loinc.org" && catalog.some(test => test[0] === coding.code));
+        coding.system === "http://loinc.org" && catalog.some(test => test[0] === coding.code) || (coding.system === "http://loinc.org" && ["58410-2","57021-8"].includes(coding.code)));
     }
 
     function labReportTable(matches, openTest) {
@@ -1249,8 +1278,22 @@
     // continue to use the original laboratory values.
     // Convert display values only between known units of the same dimension.
     // Mass and molar concentrations are never interconverted here.
+    function normalizedCountUnit(raw) {
+      const unit = String(raw || "").replace(/\s+/g,"").replace(/[µμ]/g,"u")
+        .replace(/⁶/g,"^6").replace(/⁹/g,"^9").replace(/¹²/g,"^12").replace(/³/g,"^3")
+        .replace(/^[×x](?=10)/,"").replace(/mm\^3/g,"mm3").replace(/mm\*3/g,"mm3")
+        .replace(/\^/g,"*");
+      const aliases = {
+        "10*3/mm3":"10*3/uL", "10*6/mm3":"10*6/uL",
+        "k/uL":"10*3/uL", "K/uL":"10*3/uL", "k/mm3":"10*3/uL", "K/mm3":"10*3/uL",
+        "M/uL":"10*6/uL", "M/mm3":"10*6/uL",
+        "cells/mm3":"cells/uL", "/mm3":"cells/uL", "/uL":"cells/uL"
+      };
+      return Object.hasOwn(aliases,unit) ? aliases[unit] : unit;
+    }
+
     function unitScale(raw) {
-      const unit = String(raw || "").replace(/\s+/g,"").replace(/[µμ]/g,"u").replace(/\^/g,"*");
+      const unit = normalizedCountUnit(raw);
       const scales = {
         "g/dL":["mass",10000], "g/L":["mass",1000], "mg/dL":["mass",10],
         "mg/L":["mass",1], "ug/L":["mass",0.001], "ng/L":["mass",0.000001],
@@ -1321,11 +1364,23 @@
       return t("noValue");
     }
 
+    // Some CBC observations carry a textual interval with explicit count units.
+    // Only accept a complete, unambiguous numeric interval.
+    function textualCbcRange(item, range) {
+      const codes = (item.code?.coding || []).filter(c => c.system === "http://loinc.org").map(c => c.code);
+      if (!codes.some(c => ["777-3","26515-7","6690-2","26464-8","789-8","26453-1"].includes(c))) return null;
+      const match = String(range.text || "").trim().match(/^(\d+(?:\.\d+)?)\s*(?:–|—|-|to)\s*(\d+(?:\.\d+)?)\s*(\S+)$/i);
+      if (!match) return null;
+      const low = Number(match[1]), high = Number(match[2]), unit = match[3];
+      if (low > high || unitScale(unit)?.[0] !== "count") return null;
+      return {...range,low:{value:low,unit,code:unit},high:{value:high,unit,code:unit}};
+    }
+
     function resolveReferenceRange(item) {
       const laboratoryRange = (item.referenceRange || []).find(range =>
         (typeof range.text === "string" && range.text.trim()) ||
         Number.isFinite(range.low?.value) || Number.isFinite(range.high?.value));
-      if (laboratoryRange) return {range:laboratoryRange, source:"lab"};
+      if (laboratoryRange) return {range:textualCbcRange(item,laboratoryRange) || laboratoryRange, source:"lab"};
       // Iowa adult female intervals are fallbacks. Method-dependent chemistry
       // intervals are displayed for reference until the lab method is known.
       const female = exampleAdultFemaleRange(item);
@@ -1365,7 +1420,9 @@
         "718-7":  {unit:"g/dL",low:13.2,high:17.7,sex:"male"},
         "4544-3": {unit:"%",low:40,high:52,sex:"male"},
         "6690-2": {unit:"10*3/uL",low:3.7,high:10.5},
+        "26464-8":{unit:"10*3/uL",low:3.7,high:10.5},
         "777-3":  {unit:"10*3/uL",low:150,high:400},
+        "26515-7":{unit:"10*3/uL",low:150,high:400},
         "787-2":  {unit:"fL",low:82,high:99},
         "786-4":  {unit:"g/dL",low:32,high:36},
         "788-0":  {unit:"%",low:9,high:14.5},
@@ -1396,8 +1453,11 @@
         };
         const expectedUnit = standard.unit.toLowerCase();
         const allowed = unitAliases[expectedUnit] || [expectedUnit];
+        const countCodes = ["789-8","6690-2","26464-8","777-3","26515-7"];
+        const actualScale = unitScale(unit), expectedScale = unitScale(standard.unit);
+        const compatibleCount = countCodes.includes(loincCode.code) && actualScale?.[0] === "count" && expectedScale?.[0] === "count";
         if ((!standard.sex || (isMale && standard.sex === "male")) &&
-            allowed.includes(normalizedUnit)) {
+            (allowed.includes(normalizedUnit) || compatibleCount)) {
           return {
             range:{
               low:{value:standard.low,unit:standard.unit,code:standard.unit},
