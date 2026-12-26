@@ -9,6 +9,19 @@ LabZenvora is a bilingual (English/Spanish), patient-facing SMART on FHIR R4 edu
 
 > **Educational prototype only.** Use synthetic sandbox data. LabZenvora does not diagnose, recommend treatment, or replace advice from a healthcare professional. Always review laboratory results with your care team.
 
+## Credential demonstration guide
+
+| Requirement | What to show and explain in LabZenvora |
+| --- | --- |
+| **1. Working app and clear purpose** | Show the patient dashboard and My results. Explain how the app helps patients explore lab results and what I added to the starter app, including history, trends, Spanish support and the redesigned dashboard. |
+| **2. FHIR data retrieval and use** | Show a synthetic lab result and the relevant request and response-processing code. Explain how Patient, Observation, Condition, AllergyIntolerance, MedicationRequest and Immunization relate to the selected patient and appear in the app. |
+| **3. SMART workflow and settings** | Show the app’s actual SMART workflow code and explain the confirmed project settings and authorization workflow in my own words. The private-window launch test passed, but the full technical explanation still needs confirmation. |
+| **4. Accurate and understandable information** | Show a result with its unit, range and interpretation. Explain lab-reported versus app-calculated flags, rounded displays, missing information and limitations. Switch to Spanish to demonstrate the bilingual interface. |
+| **5. Responsible development** | Explain that the demonstration uses synthetic records. Describe the project’s actual privacy practices without exposing private information. Explain that LabZenvora is educational and cannot diagnose or recommend treatment. |
+| **6. Patient-facing Kill the Clipboard (optional)** | If demonstrating the sharing prototype, show what the synthetic summary contains, how it could reduce repeated intake entry and what the recipient can open. Explain any remaining limitations. Recipient-side interoperability has not been independently validated. |
+
+The README supports the recording. The demonstration must still show and explain the applicable requirements.
+
 ## What I changed from the starter app
 
 ### Lab history and trends
