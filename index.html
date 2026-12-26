@@ -776,7 +776,7 @@
       }
       make(box,"p",tr("Laboratory-provided ranges are preferred. A standard range will only be used when verified for the test, unit, and patient context. Missing or unsuitable ranges are not guessed.","Se prefieren los rangos proporcionados por el laboratorio. Solo se utilizará un rango estándar cuando esté verificado para la prueba, la unidad y el contexto del paciente. No se inventan rangos faltantes o inadecuados."),"result-note");
       make(box,"h2",tr("Full history","Historial completo"));
-      if (summaryValue(items[0])!==resultValue(items[0])) make(box,"p",tr("≈ means rounded. The tables show the original values.","≈ indica redondeo. Las tablas muestran los valores originales."),"muted");
+      if (summaryValue(items[0])!==resultValue(items[0])) make(box,"p",tr("The tables show the original values.","Las tablas muestran los valores originales."),"muted");
       if (items.length>1) {
         const fields=make(box,"div",null,"fields");
         const opts=items.map(v=>formatResultDate(v)+" · "+resultValue(v));
@@ -1060,8 +1060,8 @@
       const wrap = document.createElement("div");
       wrap.className = "lab-report-wrap";
       if (matches.some(({item}) => overviewNumber(item) !== null)) {
-        make(wrap,"p",tr("≈ indicates a rounded display. Open the test for the original value. Flags use the original value.",
-          "≈ indica un valor redondeado. Abre la prueba para ver el valor original. Las señales usan el valor original."),"muted");
+        make(wrap,"p",tr("Some overview values are rounded. Open the test for the original value. Flags use the original value.",
+          "Algunos valores del resumen están redondeados. Abre la prueba para ver el valor original. Las señales usan el valor original."),"muted");
       }
       const table = make(wrap,"table",null,"lab-report");
       const head = make(table,"thead");
@@ -1235,7 +1235,7 @@
       const eligible = (unit === "mg/dL" && codes.some(c => mgDl.includes(c))) ||
         (["mmol/L","meq/L","mEq/L"].includes(unit) && codes.includes("2951-2"));
       if (!eligible || Number.isInteger(q.value)) return null;
-      return "≈" + displayNumber(Math.round(q.value));
+      return displayNumber(Math.round(q.value));
     }
 
     function summaryValue(item) {
