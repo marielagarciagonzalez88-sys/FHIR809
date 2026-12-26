@@ -38,19 +38,27 @@ LabZenvora is a bilingual (English/Spanish), patient-facing SMART on FHIR R4 edu
 - Optional SMART Health Link feature creates an encrypted summary and uploads it to the public SHL demo server.
 - A QR code and shareable link are provided after creation.
 
-## Try the app
+## Launch and review the app
 
-The app uses a SMART Health IT R4 patient-standalone launch. The [SMART Health IT sandbox](https://r4.smarthealthit.org/) provides synthetic FHIR data.
+- **Starting URL** — [LabZenvora](https://marielagarciagonzalez88-sys.github.io/FHIR809/)
+- **Sandbox** — SMART Health IT R4
+- **Launch type** — Patient standalone
+- **Test data** — Synthetic patient records only
 
-1. Open the [LabZenvora live app](https://marielagarciagonzalez88-sys.github.io/FHIR809/).
-2. Select **Sign in** and use a synthetic patient in the SMART Health IT R4 sandbox.
-3. Look for the LabZenvora dashboard with **Home**, **My results**, **Trends**, **Health summary** and **Profile**.
-4. Open **My results** and select a test. Check the result, unit, date and reference information. Open its history to compare earlier measurements if available.
-5. Open **Trends** to see tests with at least two dated numeric results. Switch to Spanish using the language button.
+### Reviewer walkthrough
 
-For a quick demonstration, open **My results**, search for `718-7` (hemoglobin), and open the matching test if the selected synthetic record contains it. If it does not, choose any returned test. Different synthetic patients have different records.
+1. Open the starting URL. The welcome page should display **A clearer view of your lab results** and **Sign in**.
+2. Select **Sign in**. The app links to its launch page. Use a synthetic patient record in the sandbox.
+3. After a successful return, look for **Home**, **My results**, **Trends**, **Health summary** and **Profile**.
+4. Open **My results**. Search for `718-7` and open hemoglobin if it is returned. Check the value, units, date, reference information and interpretation source.
+5. Open the test history to compare measurements. **Trends** requires at least two dated numeric measurements with comparable units.
+6. Open **Health summary** to review the available conditions, allergies, medication requests and immunizations. Use the language button to switch between English and Spanish.
 
-The app is designed for synthetic demonstration data. Do not use real patient information in this public prototype.
+### If a record has no results
+
+Synthetic records vary. If hemoglobin is absent, clear the search and select another returned test. If no tests are returned, the app may show an empty state. A failed request should display a loading error. An empty list does not establish that the patient has no tests.
+
+The public landing page has been checked. A complete sandbox launch and return to a populated dashboard still needs an end-to-end check before submission. Use synthetic data only.
 
 ## SMART on FHIR and data access
 
