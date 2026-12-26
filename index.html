@@ -292,8 +292,6 @@
       ["6690-2",1,"White blood cells","Glóbulos blancos","These cells help fight infections.","Estas células ayudan a combatir infecciones."],
       ["777-3",1,"Platelets","Plaquetas","Platelets help blood clot.","Las plaquetas ayudan a coagular la sangre."],
       ["26515-7",1,"Platelet count","Recuento de plaquetas","Platelets help blood clot.","Las plaquetas ayudan a coagular la sangre."],
-      ["789-8",1,"Red blood cells","Glóbulos rojos","Red blood cells carry oxygen.","Los glóbulos rojos transportan oxígeno."],
-      ["26453-1",1,"Erythrocytes","Eritrocitos","Erythrocytes are red blood cells that carry oxygen.","Los eritrocitos son glóbulos rojos que transportan oxígeno."],
       ["2345-7",2,"Glucose","Glucosa","Measures sugar in the blood. Meals can affect the result.","Mide el azúcar en la sangre. Las comidas pueden afectar el resultado."],
       ["2951-2",2,"Sodium","Sodio","A mineral that helps regulate fluid balance.","Mineral que ayuda a regular el equilibrio de líquidos."],
       ["2093-3",3,"Total cholesterol","Colesterol total","Measures cholesterol carried in your blood.","Mide el colesterol que circula en la sangre."],
@@ -485,9 +483,6 @@
           !Object.keys(item).some(k => /^value[A-Z]/.test(k))) {
         return tr("Panel — review individual results","Panel: revisa los resultados individuales");
       }
-      const countCode = (item.code?.coding || []).find(c => c.system === "http://loinc.org" &&
-        ["789-8","26453-1","777-3","26515-7"].includes(c.code));
-      if (countCode) return tr("Compatible reference range required","Se requiere un rango de referencia compatible");
       const guide = lipidGuide(item) || otherTestGuide(item);
       if (guide?.label) return guide.label + " · " + tr("App guide comparison","Comparación con guía de la aplicación");
       if (guide?.status) return guide.status;
@@ -1161,7 +1156,6 @@
       if (age < 18 || age > 120) return null;
       const examples = {
         "789-8": [4,5.2,"10*6/uL","Test299.html"],
-        "26453-1": [4,5.2,"10*6/uL","Test299.html"],
         "718-7": [11.9,15.5,"g/dL","Test299.html"],
         "4544-3": [35,47,"%","Test299.html"],
         "2160-0": [0.51,0.95,"mg/dL","test530.html"],
@@ -1175,8 +1169,7 @@
       const actual = normalize(item.valueQuantity?.code || item.valueQuantity?.unit);
       const expected = normalize(unit);
       const rbcEquivalent = expected === "10*6/ul" && ["10^6/ul","10*12/l","10^12/l"].includes(actual);
-      const compatibleRbc = expected === "10*6/ul" && unitScale(item.valueQuantity?.code || item.valueQuantity?.unit)?.[0] === "count";
-      if (actual !== expected && !rbcEquivalent && !compatibleRbc) return null;
+      if (actual !== expected && !rbcEquivalent) return null;
       const path = page === "test530.html" ? "rhandbook/" : "handbook/";
       return {
         range:{low:{value:low,unit,code:unit},high:{value:high,unit,code:unit}},
@@ -1441,7 +1434,6 @@
       const adultRanges = {
         // CBC
         "789-8":  {unit:"10*6/uL",low:4.5,high:6.2,sex:"male"},
-        "26453-1":{unit:"10*6/uL",low:4.5,high:6.2,sex:"male"},
         "718-7":  {unit:"g/dL",low:13.2,high:17.7,sex:"male"},
         "4544-3": {unit:"%",low:40,high:52,sex:"male"},
         "6690-2": {unit:"10*3/uL",low:3.7,high:10.5},
@@ -1478,7 +1470,7 @@
         };
         const expectedUnit = standard.unit.toLowerCase();
         const allowed = unitAliases[expectedUnit] || [expectedUnit];
-        const countCodes = ["789-8","26453-1","6690-2","26464-8","777-3","26515-7"];
+        const countCodes = ["789-8","6690-2","26464-8","777-3","26515-7"];
         const actualScale = unitScale(unit), expectedScale = unitScale(standard.unit);
         const compatibleCount = countCodes.includes(loincCode.code) && actualScale?.[0] === "count" && expectedScale?.[0] === "count";
         if ((!standard.sex || (isMale && standard.sex === "male")) &&
@@ -1489,9 +1481,7 @@
               high:{value:standard.high,unit:standard.unit,code:standard.unit}
             },
             source:"standard",
-            sourceName:"University of Iowa Pathology Handbook",
-            sourceUrl:countCodes.includes(loincCode.code)
-              ? "https://www.healthcare.uiowa.edu/path_handbook/handbook/Test299.html" : undefined
+            sourceName:"University of Iowa Pathology Handbook"
           };
         }
       }
