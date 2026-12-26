@@ -61,10 +61,12 @@ The recording must show and explain the applicable features. The README supports
 
 ## Launch and review the app
 
-- **Starting URL** — [LabZenvora](https://marielagarciagonzalez88-sys.github.io/FHIR809/)
-- **Sandbox** — SMART Health IT R4
-- **Launch type** — Patient standalone
-- **Test data** — Synthetic patient records only
+| Item | Value |
+| --- | --- |
+| First URL to open | [LabZenvora](https://marielagarciagonzalez88-sys.github.io/FHIR809/) |
+| Sandbox | SMART Health IT R4 sandbox (`launch.smarthealthit.org`). Use synthetic patient records only. |
+| Launch mode | Patient standalone launch. Patients start from LabZenvora’s welcome page. |
+| Settings to enter | None for the reviewer’s normal walkthrough. Select **Sign in** to continue to the sandbox. |
 
 ### App identifier
 
