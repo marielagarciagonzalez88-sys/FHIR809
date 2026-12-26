@@ -107,6 +107,14 @@ To host a fork, enable GitHub Pages for the repository's deployment branch and u
 
 The optional sharing feature encrypts a patient summary in the browser and uploads the encrypted content to the public SHL demo service. Anyone who obtains the required link and key may be able to read the summary. The static prototype cannot guarantee revocation or expiry. Use synthetic data only. Interoperability and clinical suitability of the generated summary have not been independently validated.
 
+## Responsible development
+
+LabZenvora uses synthetic patient records from the SMART Health IT R4 sandbox for educational demonstrations. This README does not contain patient credentials or access tokens.
+
+LabZenvora is an educational prototype. It does not diagnose conditions or recommend treatment. Some laboratory results lack reference ranges or require laboratory-specific information before they can be interpreted. Missing records do not establish that a patient has no medical conditions or allergies.
+
+The optional sharing feature has not been independently clinically validated. Use synthetic data for demonstrations.
+
 ## Project purpose
 
 LabZenvora demonstrates how SMART on FHIR can make patient-authorized health information easier to explore. Its current focus is a clear patient dashboard, laboratory result history, cautious display of laboratory-provided and limited fallback reference ranges, patient-friendly explanations, and transparent handling of missing data.
