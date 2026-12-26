@@ -102,12 +102,24 @@ The searches return FHIR Bundles. The app reads their entries and follows availa
 
 ### Resource relationships
 
-```text
-Observation       -- subject --> Patient
-Condition         -- subject --> Patient
-AllergyIntolerance -- patient --> Patient
-MedicationRequest -- subject --> Patient
-Immunization      -- patient --> Patient
+Each clinical resource points back to the selected Patient. LabZenvora uses Observations for lab results and trends, and the other clinical resources for the health summary.
+
+```mermaid
+flowchart LR
+  O[Observation] -->|subject| P[Patient]
+  C[Condition] -->|subject| P
+  A[AllergyIntolerance] -->|patient| P
+  M[MedicationRequest] -->|subject| P
+  I[Immunization] -->|patient| P
+
+  O --> R[My results and trends]
+  C --> H[Health summary]
+  A --> H
+  M --> H
+  I --> H
+  R --> D[LabZenvora dashboard]
+  H --> D
+  P -->|patient information| D
 ```
 
 ## Missing information and errors
