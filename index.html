@@ -475,6 +475,9 @@
       const result = item.valueQuantity?.value;
       const resolved = resolveReferenceRange(item);
       const range = resolved && resolved.range;
+      if (resolved?.comparisonAllowed === false || item.valueQuantity?.comparator) {
+        return [3,tr("Lab method verification required","Se requiere verificar el método del laboratorio")];
+      }
       if (!Number.isFinite(result) || !range) {
         return [3,tr("Interpretation unavailable","Interpretación no disponible")];
       }
@@ -1115,6 +1118,8 @@
       if (actual !== expected && !rbcEquivalent) return null;
       const path = page === "test530.html" ? "rhandbook/" : "handbook/";
       return {
+        range:{low:{value:low,unit,code:unit},high:{value:high,unit,code:unit}},
+        comparisonAllowed:!["2160-0","1742-6","1920-8"].includes(code.code),
         text: displayNumber(low) + "–" + displayNumber(high) + " " + displayUnit({code:unit}),
         sourceUrl: "https://www.healthcare.uiowa.edu/path_handbook/" + path + page,
         methodNote: ["1742-6","1920-8"].includes(code.code)
@@ -1166,7 +1171,14 @@
       if (limits && range.text) make(cell,"small",range.text,"muted");
       const source = resolved.source === "lab" ? t("labRangeSource")
         : resolved.sourceName || t("standardRangeSource");
-      make(cell,"small",source,"muted");
+      make(cell,"small",source,"muted range-guide-note");
+      if (resolved.methodNote) make(cell,"small",resolved.methodNote,"muted range-guide-note");
+      if (resolved.comparisonAllowed === false) make(cell,"small",
+        tr("Example interval. Verify the lab method before interpreting.","Intervalo de ejemplo. Confirma el método antes de interpretar."),"muted range-guide-note");
+      if (resolved.sourceUrl) {
+        const link = make(cell,"a",tr("Source","Fuente"),"range-guide-note");
+        link.href = resolved.sourceUrl;
+      }
     }
 
     function resultTable(items) {
@@ -1231,6 +1243,14 @@
         (typeof range.text === "string" && range.text.trim()) ||
         Number.isFinite(range.low?.value) || Number.isFinite(range.high?.value));
       if (laboratoryRange) return {range:laboratoryRange, source:"lab"};
+      // Iowa adult female intervals are fallbacks. Method-dependent chemistry
+      // intervals are displayed for reference until the lab method is known.
+      const female = exampleAdultFemaleRange(item);
+      if (female) return {
+        range:female.range, source:"standard", sourceName:"University of Iowa Pathology Handbook",
+        sourceUrl:female.sourceUrl, methodNote:female.methodNote,
+        comparisonAllowed:female.comparisonAllowed
+      };
 
       // Keep the previously tested, narrowly scoped adult MCH fallback only.
       // UW Medicine adult interval: 27.3-33.6 pg.
@@ -1336,6 +1356,8 @@
               ? tr("University of Iowa reference interval","Intervalo de referencia de University of Iowa")
               : t("standardRangeSource");
       }
+      if (resolved.methodNote) sourceLabel += " · " + resolved.methodNote;
+      if (resolved.comparisonAllowed === false) sourceLabel += " · " + tr("Verify lab method","Confirma el método del laboratorio");
       if (range.text) return range.text + " (" + sourceLabel + ")";
       var low = range.low && range.low.value != null ? displayNumber(range.low.value) : "";
       var high = range.high && range.high.value != null ? displayNumber(range.high.value) : "";
