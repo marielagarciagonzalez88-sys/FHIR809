@@ -544,7 +544,7 @@
       const resolved = resolveReferenceRange(item);
       const range = resolved && resolved.range;
       if (resolved?.comparisonAllowed === false || item.valueQuantity?.comparator) {
-        return [3,tr("Lab method verification required","Se requiere verificar el método del laboratorio")];
+        return [3,tr("Reference applicability needs confirmation","Es necesario confirmar el rango de referencia")];
       }
       if (!Number.isFinite(result) || !range) {
         return [3,tr("Interpretation unavailable","Interpretación no disponible")];
@@ -555,17 +555,11 @@
       // Normalize common equivalent U.S. CBC unit spellings. For example,
       // 10^9/L and 10^3/uL have the same numeric scale.
       const canonicalUnit = value => {
-        const unit = String(value || "").replace(/\s+/g,"").toLowerCase();
-        const aliases = {
-          "10*3/ul":"count-10^3-per-ul", "10^3/ul":"count-10^3-per-ul",
-          "10*9/l":"count-10^3-per-ul", "10^9/l":"count-10^3-per-ul",
-          "10*6/ul":"count-10^6-per-ul", "10^6/ul":"count-10^6-per-ul",
-          "10*12/l":"count-10^6-per-ul", "10^12/l":"count-10^6-per-ul",
-          "10*9/ul":"count-10^9-per-ul", "10^9/ul":"count-10^9-per-ul",
-        };
+        const unit = normalizedCountUnit(value);
         const monovalent = (item.code?.coding || []).some(c => c.system === "http://loinc.org" && ["2951-2","2823-3","2075-0"].includes(c.code));
-        if (monovalent && ["mmol/l","meq/l"].includes(unit)) return "monovalent-concentration";
-        return aliases[unit] || unit;
+        if (monovalent && ["mmol/L","meq/L"].includes(unit)) return "monovalent-concentration";
+        const scale = unitScale(unit);
+        return scale ? scale[0] + ":" + scale[1] : unit;
       };
       const boundUnits = [range.low,range.high].filter(b => Number.isFinite(b?.value)).map(b => b.code || b.unit || "");
       if (!rangeUnit || !resultUnit || boundUnits.some(u => !u || canonicalUnit(u) !== canonicalUnit(rangeUnit)) ||
@@ -1306,7 +1300,7 @@
       make(cell,"small",source,"muted range-guide-note");
       if (resolved.methodNote) make(cell,"small",resolved.methodNote,"muted range-guide-note");
       if (resolved.comparisonAllowed === false) make(cell,"small",
-        tr("Example interval. Verify the lab method before interpreting.","Intervalo de ejemplo. Confirma el método antes de interpretar."),"muted range-guide-note");
+        tr("Verify that this range applies before interpreting.","Confirma que este rango corresponde antes de interpretar."),"muted range-guide-note");
       if (resolved.sourceUrl) {
         const link = make(cell,"a",tr("Source","Fuente"),"range-guide-note");
         link.href = resolved.sourceUrl;
@@ -1533,10 +1527,26 @@
       return {...range, low:{value:low,unit,code:unit}, high:{value:high,unit,code:unit}};
     }
     function resolveReferenceRange(item) {
-      const laboratoryRange = (item.referenceRange || []).find(range =>
+      const laboratoryRanges = (item.referenceRange || []).filter(range =>
         (typeof range.text === "string" && range.text.trim()) ||
         Number.isFinite(range.low?.value) || Number.isFinite(range.high?.value));
-      if (laboratoryRange) return {range:textualNumericRange(item,laboratoryRange) || textualCbcRange(item,laboratoryRange) || laboratoryRange, source:"lab"};
+      if (laboratoryRanges.length) {
+        const laboratoryRange = laboratoryRanges[0];
+        const typeCodes = (laboratoryRange.type?.coding || []).map(c => c.code);
+        // FHIR ranges can target different populations or purposes. Do not
+        // infer applicability from administrative gender or choose among ranges.
+        const qualified = !!laboratoryRange.age || !!laboratoryRange.appliesTo?.length;
+        const hasType = !!laboratoryRange.type;
+        const normalType = typeCodes.length > 0 && typeCodes.every(c => c === "normal");
+        const low = laboratoryRange.low?.value, high = laboratoryRange.high?.value;
+        const invalid = Number.isFinite(low) && Number.isFinite(high) && low > high;
+        const ambiguous = laboratoryRanges.length > 1 || qualified || (hasType && !normalType) || invalid;
+        return {
+          range:textualNumericRange(item,laboratoryRange) || textualCbcRange(item,laboratoryRange) || laboratoryRange,
+          source:"lab", comparisonAllowed:!ambiguous,
+          ...(ambiguous ? {methodNote:tr("Range applicability requires lab confirmation. Additional ranges may exist in the source record.","El laboratorio debe confirmar si el rango corresponde. El registro original puede contener más rangos.")} : {})
+        };
+      }
       // Iowa adult female intervals are fallbacks. Method-dependent chemistry
       // intervals are displayed for reference until the lab method is known.
       const female = exampleAdultFemaleRange(item);
@@ -1656,7 +1666,7 @@
               : t("standardRangeSource");
       }
       if (resolved.methodNote) sourceLabel += " · " + resolved.methodNote;
-      if (resolved.comparisonAllowed === false) sourceLabel += " · " + tr("Verify lab method","Confirma el método del laboratorio");
+      if (resolved.comparisonAllowed === false) sourceLabel += " · " + tr("Verify range applicability","Confirma si el rango corresponde");
       if (range.text) return range.text + " (" + sourceLabel + ")";
       var low = range.low && range.low.value != null ? displayNumber(range.low.value) : "";
       var high = range.high && range.high.value != null ? displayNumber(range.high.value) : "";
