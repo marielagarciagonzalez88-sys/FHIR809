@@ -9,6 +9,32 @@ LabZenvora is a bilingual (English/Spanish), patient-facing SMART on FHIR R4 edu
 
 > Educational prototype only. Use synthetic sandbox data. LabZenvora does not diagnose, recommend treatment, or replace advice from a healthcare professional. Always review laboratory results with your care team.
 
+## What I changed from the starter app
+
+### Lab history and trends
+
+- **What I changed** — I grouped observations by test and unit and added measurement history, comparison selectors and trend charts for comparable dated results.
+- **Why** — A single result gives patients little context about changes over time.
+- **Effect** — Patients can compare earlier and recent measurements and see trends when enough comparable data is available.
+
+### Reference ranges and interpretation
+
+- **What I changed** — I added displays for laboratory-provided ranges and flags, limited reference examples and separately labeled app comparisons. I also adjusted number formatting to preserve precision near relevant limits.
+- **Why** — Patients need to understand the units and source of a flag. Rounding can make a value look inconsistent with its interpretation.
+- **Effect** — Patients can distinguish lab-reported information from app guidance and see when a method-specific range or additional context is needed.
+
+### Spanish version
+
+- **What I changed** — I added a Spanish interface alongside English, with a language switch that remembers the selected language in the browser.
+- **Why** — Patients may understand their health information more easily in their preferred language.
+- **Effect** — Patients can switch languages while reviewing results, trends and the health summary.
+
+### Redesigned dashboard
+
+- **What I changed** — I reorganized the home page into summary cards and added shortcuts to My results, Trends and Health summary.
+- **Why** — Patients need a clear starting point for finding results and navigating their record.
+- **Effect** — Patients can see available tests, results with history and flagged results at a glance, then open the section they want to explore.
+
 ## Launch instructions
 
 | Item | Value |
