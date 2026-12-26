@@ -1,3 +1,4 @@
+
 # LabZenvora
 *Your results. Your health. Your clarity.*
 
@@ -81,8 +82,11 @@ A private-window launch test with synthetic laboratory results passed prior to d
 
 ## Files
 
-| File | Purpose |
+| File / Folder | Purpose |
 | :--- | :--- |
-| `launch.html` | Bilingual sign-in welcome page |
-| `index.html` | Dashboard, lab history and trends, health summary, and sharing prototype |
+| `prompts` | Saved prompts / notes used during development |
+| `.gitattributes` | Git line-ending / attribute rules |
+| `.nojekyll` | Disables Jekyll processing on GitHub Pages |
+| `README.md` | Launch instructions and credential requirement notes |
 | `health.html` | Static hosting check |
+| `index.html` | Dashboard, lab history and trends, health summary, and sharing prototype |
