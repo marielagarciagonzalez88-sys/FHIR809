@@ -57,7 +57,10 @@
     .history-table { width:100%; border-collapse:collapse; margin-top:.65rem; }
     .history-table th,.history-table td { text-align:left; padding:.55rem .45rem; border-bottom:1px solid var(--line); }
     .history-table th { color:var(--muted); font-size:.85rem; }
-    .lab-report { width:100%; border-collapse:collapse; background:var(--paper); }
+    .lab-report { width:100%; min-width:680px; border-collapse:collapse; background:var(--paper); overflow-wrap:normal; word-break:normal; }
+    .lab-report th:nth-child(2),.lab-report td:nth-child(2),
+    .lab-report th:nth-child(3),.lab-report td:nth-child(3),
+    .lab-report th:nth-child(6),.lab-report td:nth-child(6) { white-space:nowrap; }
     .lab-report th,.lab-report td { border:1px solid var(--line); padding:.55rem .65rem; text-align:left; vertical-align:top; }
     .lab-report th { background:var(--mint); color:var(--teal-dark); }
     .lab-report .quiet { padding:.15rem .25rem; text-decoration:underline; }
@@ -291,6 +294,9 @@
       ["2951-2",2,"Sodium","Sodio","A mineral that helps regulate fluid balance.","Mineral que ayuda a regular el equilibrio de líquidos."],
       ["2093-3",3,"Total cholesterol","Colesterol total","Measures cholesterol carried in your blood.","Mide el colesterol que circula en la sangre."],
       ["2085-9",3,"HDL cholesterol","Colesterol HDL","HDL helps carry cholesterol to the liver.","El HDL ayuda a transportar colesterol al hígado."],
+      ["2089-1",3,"LDL cholesterol","Colesterol LDL","Measures cholesterol carried in LDL particles.","Mide el colesterol transportado por partículas LDL."],
+      ["13457-7",3,"LDL cholesterol (calculated)","Colesterol LDL (calculado)","Estimates LDL cholesterol using other lipid measurements.","Estima el colesterol LDL usando otras mediciones de lípidos."],
+      ["18262-6",3,"LDL cholesterol (direct)","Colesterol LDL (directo)","Measures LDL cholesterol by a direct assay.","Mide el colesterol LDL mediante un ensayo directo."],
       ["2571-8",3,"Triglycerides","Triglicéridos","A type of fat in the blood.","Un tipo de grasa en la sangre."],
       ["4548-4",4,"Hemoglobin A1c","Hemoglobina A1c","Reflects average blood sugar over about three months.","Refleja el promedio de azúcar en la sangre durante unos tres meses."],
       ["2160-0",5,"Creatinine","Creatinina","A waste product filtered by the kidneys.","Producto de desecho que filtran los riñones."],
@@ -309,6 +315,7 @@
           "2093-3": "mg/dL",
           "2085-9": "mg/dL",
           "2571-8": "mg/dL",
+          "2089-1": "mg/dL", "13457-7": "mg/dL", "18262-6": "mg/dL",
           "4548-4": "%",
           "2160-0": "mg/dL",
           "1742-6": "U/L",
@@ -321,6 +328,52 @@
       HH:[2,"Critical high","Alto crítico"],LL:[2,"Critical low","Bajo crítico"],AA:[2,"Critical abnormal","Anormal crítico"],
       POS:[3,"Positive","Positivo"],NEG:[3,"Negative","Negativo"]
     };
+    // General adult educational guides from MedlinePlus. These are
+    // decision thresholds, never laboratory reference intervals or treatment goals.
+    function lipidGuide(item) {
+      const codes = (item.code?.coding || []).filter(c => c.system === "http://loinc.org").map(c => c.code);
+      const type = codes.includes("2093-3") ? "total"
+        : codes.includes("2085-9") ? "hdl"
+        : codes.includes("2571-8") ? "triglycerides"
+        : codes.some(c => ["2089-1","13457-7","18262-6"].includes(c)) ? "ldl" : null;
+      if (!type) return null;
+      const gender = summary?.patient?.gender;
+      const hdlLimit = gender === "male" ? 40 : gender === "female" ? 50 : null;
+      const range = type === "total" ? tr("<200 mg/dL general guide","<200 mg/dL guía general")
+        : type === "ldl" ? tr("<100 mg/dL general guide; individual goals vary","<100 mg/dL guía general; las metas individuales varían")
+        : type === "triglycerides" ? tr("<150 mg/dL general guide","<150 mg/dL guía general")
+        : hdlLimit ? tr("Low below ","Bajo por debajo de ") + hdlLimit + " mg/dL"
+        : tr("Low below 40 mg/dL in men or 50 mg/dL in women","Bajo por debajo de 40 mg/dL en hombres o 50 mg/dL en mujeres");
+      const guide = {range, label:null, url:"https://medlineplus.gov/cholesterollevelswhatyouneedtoknow.html"};
+      const birth = summary?.patient?.birthDate;
+      const date = resultDate(item);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(birth || "") || !/^\d{4}-\d{2}-\d{2}/.test(date || "")) return guide;
+      const born = new Date(birth + "T00:00:00Z");
+      const at = new Date(date.slice(0,10) + "T00:00:00Z");
+      if (!Number.isFinite(born.getTime()) || !Number.isFinite(at.getTime())) return guide;
+      let age = at.getUTCFullYear() - born.getUTCFullYear();
+      if (at.getUTCMonth() < born.getUTCMonth() ||
+          (at.getUTCMonth() === born.getUTCMonth() && at.getUTCDate() < born.getUTCDate())) age--;
+      const q = item.valueQuantity || {};
+      const unit = q.code || q.unit;
+      if (age < 20 || !Number.isFinite(q.value) || q.comparator || unit !== "mg/dL") return guide;
+      const v = q.value;
+      if (type === "hdl") {
+        if (hdlLimit) guide.label = v < hdlLimit ? tr("Below HDL guide threshold","Por debajo del umbral HDL") :
+          tr("Not below HDL guide threshold","No está por debajo del umbral HDL");
+      } else if (type === "triglycerides") {
+        guide.url = "https://medlineplus.gov/lab-tests/triglycerides-test/";
+        guide.label = v < 150 ? tr("Below 150 guide threshold","Por debajo del umbral de 150")
+          : v < 200 ? tr("Borderline high (adult guide)","Límite alto (guía para adultos)")
+          : v < 500 ? tr("High (adult guide)","Alto (guía para adultos)")
+          : tr("Very high (adult guide)","Muy alto (guía para adultos)");
+      } else {
+        const threshold = type === "total" ? 200 : 100;
+        guide.label = v < threshold ? tr("Below general adult guide","Por debajo de la guía general para adultos")
+          : tr("At or above general adult guide","En o por encima de la guía general para adultos");
+      }
+      return guide;
+    }
     function interpretationSource(item) {
       const code = item.interpretation?.[0]?.coding?.[0]?.code;
       if (Object.hasOwn(flags, code)) return "lab";
@@ -337,7 +390,8 @@
           : range?.sourceName || tr("standard reference range","rango de referencia estándar");
         return text + " · " + tr("App calculated","Calculado por la aplicación") + " (" + name + ")";
       }
-      return text;
+      const guide = lipidGuide(item);
+      return guide?.label ? guide.label + " · " + tr("App guide comparison","Comparación con guía de la aplicación") : text;
     }
     function interpretation(item) {
       // Prefer the interpretation supplied by the laboratory.
@@ -1002,6 +1056,14 @@
     function reportRangeCell(cell,item) {
       const resolved = resolveReferenceRange(item);
       if (!resolved) {
+        const guide = lipidGuide(item);
+        if (guide) {
+          make(cell,"span",guide.range);
+          make(cell,"small",tr("Educational adult guide, not a lab reference range. LDL goals depend on risk.","Guía educativa para adultos, no es un rango del laboratorio. Las metas LDL dependen del riesgo."),"muted");
+          const link = make(cell,"a","MedlinePlus");
+          link.href = guide.url;
+          return;
+        }
         const example = exampleAdultFemaleRange(item);
         if (example) {
           make(cell,"span",example.text);
@@ -1185,6 +1247,8 @@
     function referenceRange(item) {
       var resolved = resolveReferenceRange(item);
       if (!resolved) {
+        const guide = lipidGuide(item);
+        if (guide) return guide.range + " · " + tr("Educational adult guide, not a lab range","Guía educativa para adultos, no es un rango del laboratorio");
         const example = exampleAdultFemaleRange(item);
         return example ? example.text + " · " + tr("Example adult female interval, University of Iowa; verify with the lab","Intervalo de ejemplo para mujeres adultas, University of Iowa; confirma con el laboratorio") + (example.methodNote ? " · " + example.methodNote : "")
           : t("rangeNotSupplied") + ". " + t("noVerifiedRange");
