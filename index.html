@@ -143,6 +143,7 @@
     .panel{margin:1.25rem 0}
     .panel h3{display:flex;align-items:center;justify-content:space-between;gap:.6rem;background:var(--mint);color:var(--teal-dark);padding:.8rem 1rem;border-radius:.7rem;margin:0 0 .3rem}
     .panel h3 span{background:white;border-radius:1rem;padding:.1rem .65rem;font-size:.88rem}
+  .range-guide-note { display:block; margin-top:.3rem; }
   </style>
 </head>
 <body>
@@ -388,9 +389,12 @@
           tr("No universal interval is applied. PDW depends on the analyzer.","No se aplica un intervalo universal. El PDW depende del analizador."));
       }
       if (codes.includes("89579-7")) {
-        return makeGuide(tr("Use the assay-specific 99th percentile (ng/L)","Usa el percentil 99 específico del ensayo (ng/L)"),
-          "https://loinc.org/89579-7",
-          tr("Troponin limits vary by assay and sometimes sex. Clinical assessment and serial results may be needed.","Los límites de troponina varían según el ensayo y a veces el sexo. Puede requerir evaluación clínica y mediciones seriadas."));
+        return {
+          ...makeGuide(tr("Use the assay-specific 99th percentile (ng/L)","Usa el percentil 99 específico del ensayo (ng/L)"),
+            "https://loinc.org/89579-7",
+            tr("Troponin limits vary by assay and sometimes sex. Clinical assessment and serial results may be needed.","Los límites de troponina varían según el ensayo y a veces el sexo. Puede requerir evaluación clínica y mediciones seriadas.")),
+          status:tr("Lab-specific limit required","Se requiere el límite del laboratorio")
+        };
       }
       if (codes.includes("3173-2") || codes.includes("14979-9")) {
         guide = makeGuide(tr("25–35 s, general PTT example","25–35 s, ejemplo general de PTT"),
@@ -457,6 +461,7 @@
         return text + " · " + tr("App calculated","Calculado por la aplicación") + " (" + name + ")";
       }
       const guide = lipidGuide(item) || otherTestGuide(item);
+      if (guide?.status) return guide.status;
       return guide?.label ? guide.label + " · " + tr("App guide comparison","Comparación con guía de la aplicación") : text;
     }
     function interpretation(item) {
@@ -1125,9 +1130,9 @@
         const guide = lipidGuide(item) || otherTestGuide(item);
         if (guide) {
           make(cell,"span",guide.range);
-          make(cell,"small",tr("Educational guide, not a lab reference range.","Guía educativa, no es un rango del laboratorio."),"muted");
-          if (guide.note) make(cell,"small",guide.note,"muted");
-          const link = make(cell,"a","Source");
+          make(cell,"small",tr("Educational guide, not a lab reference range.","Guía educativa, no es un rango del laboratorio."),"muted range-guide-note");
+          if (guide.note) make(cell,"small",guide.note,"muted range-guide-note");
+          const link = make(cell,"a",tr("Source","Fuente"),"range-guide-note");
           link.href = guide.url;
           return;
         }
