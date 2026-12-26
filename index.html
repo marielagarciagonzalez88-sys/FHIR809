@@ -959,11 +959,60 @@
       return wrap;
     }
 
+    // Educational examples only. These intervals never drive interpretation.
+    function exampleAdultFemaleRange(item) {
+      if (summary?.patient?.gender !== "female") return null;
+      const birth = summary.patient.birthDate;
+      const date = resultDate(item);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(birth || "") || !/^\d{4}-\d{2}-\d{2}/.test(date || "")) return null;
+      const born = new Date(birth + "T00:00:00Z");
+      const at = new Date(date.slice(0,10) + "T00:00:00Z");
+      if (!Number.isFinite(born.getTime()) || !Number.isFinite(at.getTime())) return null;
+      let age = at.getUTCFullYear() - born.getUTCFullYear();
+      if (at.getUTCMonth() < born.getUTCMonth() ||
+          (at.getUTCMonth() === born.getUTCMonth() && at.getUTCDate() < born.getUTCDate())) age--;
+      if (age < 18 || age > 120) return null;
+      const examples = {
+        "789-8": [4,5.2,"10*6/uL","Test299.html"],
+        "718-7": [11.9,15.5,"g/dL","Test299.html"],
+        "4544-3": [35,47,"%","Test299.html"],
+        "2160-0": [0.51,0.95,"mg/dL","test530.html"],
+        "1742-6": [0,35,"U/L","test71.html"],
+        "1920-8": [0,35,"U/L","test239.html"]
+      };
+      const code = (item.code?.coding || []).find(c => c.system === "http://loinc.org" && examples[c.code]);
+      if (!code) return null;
+      const [low,high,unit,page] = examples[code.code];
+      const normalize = value => String(value || "").replace(/\s+/g,"").replace(/[µμ]/g,"u").toLowerCase();
+      const actual = normalize(item.valueQuantity?.code || item.valueQuantity?.unit);
+      const expected = normalize(unit);
+      const rbcEquivalent = expected === "10*6/ul" && ["10^6/ul","10*12/l","10^12/l"].includes(actual);
+      if (actual !== expected && !rbcEquivalent) return null;
+      const path = page === "test530.html" ? "rhandbook/" : "handbook/";
+      return {
+        text: displayNumber(low) + "–" + displayNumber(high) + " " + displayUnit({code:unit}),
+        sourceUrl: "https://www.healthcare.uiowa.edu/path_handbook/" + path + page,
+        methodNote: ["1742-6","1920-8"].includes(code.code)
+          ? tr("Source uses a P5P-supplemented assay.","La fuente usa un ensayo con P5P.")
+          : code.code === "2160-0"
+            ? tr("Source uses an enzymatic assay.","La fuente usa un ensayo enzimático.") : ""
+      };
+    }
+
     function reportRangeCell(cell,item) {
       const resolved = resolveReferenceRange(item);
       if (!resolved) {
-        make(cell,"span",t("rangeNotSupplied"));
-        make(cell,"small",t("noVerifiedRange"),"muted");
+        const example = exampleAdultFemaleRange(item);
+        if (example) {
+          make(cell,"span",example.text);
+          make(cell,"small",tr("Example adult female interval. Verify with the lab; not used for flags.","Intervalo de ejemplo para mujeres adultas. Confirma con el laboratorio; no se usa para señalar resultados."),"muted");
+          if (example.methodNote) make(cell,"small",example.methodNote,"muted");
+          const link = make(cell,"a","University of Iowa");
+          link.href = example.sourceUrl;
+        } else {
+          make(cell,"span",t("rangeNotSupplied"));
+          make(cell,"small",t("noVerifiedRange"),"muted");
+        }
         return;
       }
       const range = resolved.range;
@@ -1044,7 +1093,9 @@
     }
 
     function resolveReferenceRange(item) {
-      const laboratoryRange = (item.referenceRange || [])[0];
+      const laboratoryRange = (item.referenceRange || []).find(range =>
+        (typeof range.text === "string" && range.text.trim()) ||
+        Number.isFinite(range.low?.value) || Number.isFinite(range.high?.value));
       if (laboratoryRange) return {range:laboratoryRange, source:"lab"};
 
       // Keep the previously tested, narrowly scoped adult MCH fallback only.
@@ -1133,7 +1184,11 @@
     }
     function referenceRange(item) {
       var resolved = resolveReferenceRange(item);
-      if (!resolved) return t("rangeNotSupplied") + ". " + t("noVerifiedRange");
+      if (!resolved) {
+        const example = exampleAdultFemaleRange(item);
+        return example ? example.text + " · " + tr("Example adult female interval, University of Iowa; verify with the lab","Intervalo de ejemplo para mujeres adultas, University of Iowa; confirma con el laboratorio") + (example.methodNote ? " · " + example.methodNote : "")
+          : t("rangeNotSupplied") + ". " + t("noVerifiedRange");
+      }
       var range = resolved.range;
       var sourceLabel = t("labRangeSource");
       if (resolved.source !== "lab") {
