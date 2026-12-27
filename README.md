@@ -111,7 +111,7 @@ Clinical resources scope to the authorized patient `{id}` and refer back to `Pat
 
 ## Requirement 3: SMART workflow and settings
 LabZenvora uses a patient-standalone launch against the SMART Health IT R4 sandbox (`fhirclient@3.0.1`):
-- **Launch type:** Patient standalone (`launchOptions` encodes mode `3` for the SMART sandbox; a query-string `iss` override still allows SMART Launcher entry).
+- **Launch type:** Patient standalone (`launchOptions` encodes mode `3` for the SMART sandbox). The app uses the sandbox issuer configured in `launch.html`; it does not currently read an `iss` override from the query string.
 - **FHIR server base URL (`iss`):** Encoded `https://launch.smarthealthit.org/v/r4/sim/.../fhir` sandbox URL; SMART endpoints are discovered via `fhirclient`.
 - **Client ID:** `my_web_app` (public client identifier; unlike a client secret or access token, it is not confidential).
 - **Scopes:** `launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read`. Granted scopes depend on the authorization server and user consent.
