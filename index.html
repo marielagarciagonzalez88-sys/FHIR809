@@ -530,6 +530,9 @@
                "Este valor está dentro del intervalo de referencia aplicable utilizado para esta comparación. Un resultado dentro del rango no garantiza que todo esté bien.")
           : tr("This value is below or above the applicable reference interval. This comparison is informational, not a diagnosis.",
                "Este valor está por debajo o por encima del intervalo de referencia aplicable. Esta comparación es informativa, no un diagnóstico.");
+      } else if (source === "guide") {
+        explanation = tr("This is a comparison with a published U.S. clinical guideline or educational threshold, not a laboratory flag or diagnosis. The guideline may depend on fasting, age, specimen, assay, or individual risk; review it with your care team.",
+          "Esta es una comparación con una guía clínica o umbral educativo publicado en EE. UU., no una señal del laboratorio ni un diagnóstico. La guía puede depender del ayuno, la edad, la muestra, el ensayo o el riesgo individual; revísala con tu equipo de salud.");
       } else {
         const guide = lipidGuide(item) || otherTestGuide(item);
         explanation = guide?.status
@@ -545,7 +548,9 @@
       const code = labInterpretationCode(item);
       if (code || labInterpretationText(item)) return "lab";
       const [kind] = interpretation(item);
-      return kind === 1 || kind === 2 ? "app" : null;
+      if (kind === 1 || kind === 2) return "app";
+      const guide = lipidGuide(item) || otherTestGuide(item);
+      return guide?.label && !guide.status ? "guide" : null;
     }
     function interpretationLabel(item) {
       const text = interpretation(item)[1];
@@ -557,6 +562,7 @@
           : range?.sourceName || tr("standard reference range","rango de referencia estándar");
         return text + " · " + tr("App calculated","Calculado por la aplicación") + " (" + name + ")";
       }
+      if (source === "guide") return text + " · " + tr("U.S. guideline comparison","Comparación con guía de EE. UU.");
       if ((item.code?.coding || []).some(c => c.system === "http://loinc.org" && ["58410-2","57021-8"].includes(c.code)) &&
           !Object.keys(item).some(k => /^value[A-Z]/.test(k))) {
         return tr("Panel — review individual results","Panel: revisa los resultados individuales");
@@ -583,7 +589,12 @@
       if (resolved?.comparisonAllowed === false || item.valueQuantity?.comparator) {
         return [3,tr("Reference applicability needs confirmation","Es necesario confirmar el rango de referencia")];
       }
-      if (!Number.isFinite(result) || !range) {
+      if (!Number.isFinite(result)) {
+        return [3,tr("Interpretation unavailable","Interpretación no disponible")];
+      }
+      if (!range) {
+        const guide = lipidGuide(item) || otherTestGuide(item);
+        if (guide?.label && !guide.status) return [3,guide.label];
         return [3,tr("Interpretation unavailable","Interpretación no disponible")];
       }
       // Never compare a result with a reference range expressed in a different unit.
