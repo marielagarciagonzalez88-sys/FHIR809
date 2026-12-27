@@ -391,25 +391,19 @@
       const makeGuide = (range,url,note) => ({range,url,note,label:null});
       let guide;
       if (codes.some(c => ["21000-5","115742-9"].includes(c))) {
-        guide = makeGuide(tr("37.4–52.4 fL, Sysmex example","37.4–52.4 fL, ejemplo Sysmex"),
-          "https://www.testmenu.com/vanderbiltmedicallabs/TestDirectory/SiteFile?fileName=sidebar%5CVML+Operations+Sysmex+Complete+Blood+Count+Reference+Ranges.pdf",
-          tr("Example only. RDW-SD intervals depend on the analyzer; confirm the laboratory's interval.",
-             "Solo un ejemplo. Los intervalos RDW-SD dependen del analizador. Confirma el intervalo del laboratorio."));
-        if (unit !== "fL" || !Number.isFinite(value) || value < 0 || q.comparator) {
-          guide.status = tr("Analyzer-specific range required","Se requiere el rango del analizador");
-        } else {
-          guide.label = value < 37.4 ? tr("Below Sysmex example interval","Por debajo del intervalo de ejemplo Sysmex")
-            : value > 52.4 ? tr("Above Sysmex example interval","Por encima del intervalo de ejemplo Sysmex")
-            : tr("Within Sysmex example interval","Dentro del intervalo de ejemplo Sysmex");
-        }
+        guide = makeGuide(tr("Use the laboratory's analyzer-specific RDW-SD interval","Usa el intervalo RDW-SD específico del analizador del laboratorio"),
+          "https://loinc.org/21000-5",
+          tr("No generic numeric interval is applied. RDW-SD reference intervals vary by analyzer; use the range supplied with this result.",
+             "No se aplica un intervalo numérico general. Los rangos RDW-SD varían según el analizador; usa el rango proporcionado con este resultado."));
+        guide.status = tr("Analyzer-specific laboratory range required","Se requiere el rango del laboratorio específico del analizador");
         return guide;
       }
       if (codes.some(c => ["2345-7","1558-6"].includes(c))) {
-        guide = makeGuide(tr("70–99 mg/dL, fasting adult guide","70–99 mg/dL, guía para adultos en ayunas"),
+        guide = makeGuide(tr("Use the laboratory's glucose reference range","Usa el rango de referencia de glucosa del laboratorio"),
           "https://medlineplus.gov/ency/article/003482.htm",
-          tr("Fasting and nonfasting results differ. Use the laboratory's range and confirm fasting status.",
-             "Los resultados en ayunas y sin ayuno difieren. Usa el rango del laboratorio y confirma el ayuno."));
-        guide.status = tr("Fasting context required","Se requiere contexto de ayuno");
+          tr("Do not apply a fasting threshold unless fasting status is documented. A generic glucose code does not establish fasting.",
+             "No apliques un umbral de ayuno a menos que el ayuno esté documentado. Un código genérico de glucosa no confirma el ayuno."));
+        guide.status = tr("Fasting context required unless the result is explicitly identified as fasting","Se requiere confirmar el ayuno, salvo que el resultado esté identificado explícitamente como en ayunas");
       } else if (codes.includes("32207-3")) {
         return {...makeGuide(tr("Use the analyzer's PDW interval (fL)","Usa el intervalo PDW del analizador (fL)"),
           "https://loinc.org/32207-3",
@@ -442,11 +436,11 @@
           "https://www.niddk.nih.gov/health-information/diagnostic-tests/a1c-test",
           tr("Diagnostic thresholds are not a lab interval. Diagnosis may require confirmation; some conditions affect A1c.","Los umbrales diagnósticos no son un intervalo de laboratorio. Puede ser necesaria la confirmación y algunas condiciones afectan la A1c."));
       } else if (["33914-3","77147-7","48642-3","48643-1","62238-1","98979-8"].some(c => codes.includes(c))) {
-        guide = makeGuide(tr("GFR categories (mL/min/1.73 m²): ≥90, 60–89, 45–59, 30–44, 15–29, <15","Categorías GFR (mL/min/1.73 m²): ≥90, 60–89, 45–59, 30–44, 15–29, <15"),
+        guide = makeGuide(tr("Confirm the laboratory-reported eGFR units and calculation method","Confirma las unidades y el método de cálculo de eGFR informados por el laboratorio"),
           "https://www.kidney.org/how-to-classify-ckd",
-          tr("A single result does not establish chronic kidney disease. Confirm indexed units before comparison.","Un resultado aislado no establece enfermedad renal crónica. Confirma las unidades indexadas antes de comparar."));
-        guide.status = unit === "mL/min/{1.73_m2}" ? tr("Adult context required","Se requiere contexto de adulto")
-          : tr("Confirm indexed units","Confirma las unidades indexadas");
+          tr("No category is assigned automatically. Confirm indexed units, calculation method, and patient context; one result alone does not establish chronic kidney disease.",
+             "No se asigna una categoría automáticamente. Confirma las unidades indexadas, el método de cálculo y el contexto del paciente; un solo resultado no establece enfermedad renal crónica."));
+        guide.status = tr("eGFR units, method, and patient context require confirmation","Se deben confirmar las unidades, el método y el contexto del paciente para eGFR");
       } else if (!guide) return null;
 
       // Require age on the result date for comparisons.
@@ -458,22 +452,18 @@
       let age = at.getUTCFullYear() - born.getUTCFullYear();
       if (at.getUTCMonth() < born.getUTCMonth() || (at.getUTCMonth() === born.getUTCMonth() && at.getUTCDate() < born.getUTCDate())) age--;
       if (age < 18 || !Number.isFinite(value) || value < 0 || q.comparator) return guide;
-      if (codes.some(c => ["2345-7","1558-6"].includes(c)) && unit === "mg/dL") {
-        const fasting = codes.includes("1558-6");
+      if (codes.includes("1558-6") && unit === "mg/dL") {
+        // LOINC 1558-6 identifies fasting glucose. Generic glucose (2345-7)
+        // is not classified with fasting thresholds without documented context.
         guide.status = null;
-        guide.label = value < 70
-          ? (fasting ? tr("Below fasting guide","Por debajo de la guía de ayuno") : tr("Below fasting guide if fasting","Por debajo de la guía si fue en ayunas"))
-          : value < 100
-            ? (fasting ? tr("Within fasting guide","Dentro de la guía de ayuno") : tr("Within fasting guide if fasting","Dentro de la guía si fue en ayunas"))
-            : (fasting ? tr("Above fasting guide","Por encima de la guía de ayuno") : tr("Above fasting guide if fasting","Por encima de la guía si fue en ayunas"));
+        guide.label = value < 70 ? tr("Below fasting guide","Por debajo de la guía de ayuno")
+          : value < 100 ? tr("Within fasting guide","Dentro de la guía de ayuno")
+          : tr("Above fasting guide","Por encima de la guía de ayuno");
       } else if ((codes.includes("4548-4") || codes.includes("17856-6")) && unit === "%") {
         guide.label = value < 5.7 ? tr("Below 5.7% guide threshold","Por debajo del umbral de 5.7%")
           : value < 6.5 ? tr("Prediabetes guide range","Rango guía de prediabetes")
           : tr("At or above diabetes guide threshold","En o por encima del umbral de diabetes");
-      } else if (["33914-3","77147-7","48642-3","48643-1","62238-1","98979-8"].some(c => codes.includes(c)) && unit === "mL/min/{1.73_m2}") {
-        const category = value >= 90 ? "G1" : value >= 60 ? "G2" : value >= 45 ? "G3a" : value >= 30 ? "G3b" : value >= 15 ? "G4" : "G5";
-        guide.label = tr("GFR category ","Categoría GFR ") + category;
-      } else if ((codes.includes("19123-9") || codes.includes("21377-7")) && unit === "mg/dL" &&
+ else if ((codes.includes("19123-9") || codes.includes("21377-7")) && unit === "mg/dL" &&
           (item.specimen?.type?.coding || []).some(c => c.system === "http://snomed.info/sct" && c.code === "119364003") && codes.includes("19123-9")) {
         // Compare only a serum/plasma-coded result with explicitly recorded serum.
         guide.status = null;
