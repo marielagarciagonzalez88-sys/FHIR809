@@ -131,10 +131,18 @@ A private-window launch test with synthetic laboratory results passed prior to d
 - **Limitations:** LabZenvora is an educational, read-only prototype. It does not diagnose conditions or recommend treatment. Some interpretations and sharing workflows have not been independently clinically validated.
 
 ## Requirement 6: "Kill the Clipboard" feature
-- **Information shared:** Brings together available patient information, conditions, allergies, medication requests, immunizations, and laboratory results in an IPS document bundle.
-- **Patient experience:** Offers a SMART Health Link and QR code for sharing a synthetic summary after confirmation.
-- **Reducing repeated data entry:** A recipient could review a digital summary during intake instead of asking the patient to enter the same information again.
-- **Current Status:** Client-side encryption (`jose` / `A256GCM`) and upload to the demo endpoint are implemented and verified.
+- **Information shared:** Brings together the available patient information, conditions, allergies, medication requests, immunizations, and laboratory observations in an International Patient Summary (IPS) FHIR document bundle.
+- **How it works:** After the patient confirms the action, the app creates the IPS bundle, encrypts it in the browser using the JOSE library with direct encryption and AES-256-GCM (`A256GCM`), uploads the encrypted file to the public SMART Health Link demonstration service, and displays a SMART Health Link with a QR code.
+- **Recipient experience:** The generated link opens the SMART Health Link viewer. The recipient can use the link or scan the QR code to view the shared summary. The current demonstration relies on the external demo service and viewer.
+- **Reducing repeated data entry:** A patient can share information already present in the connected record, allowing a recipient to review that summary during intake rather than asking the patient to manually re-enter every available item.
+- **Current Status — implemented:** The app builds the IPS bundle from the authorized patient's available records, asks for confirmation before uploading, encrypts the bundle in the browser, uploads it to the demo endpoint, and generates the link and QR code. This workflow is intended for synthetic demonstration data only.
+- **Planned Improvements:**
+  - Add a patient-facing preview so the patient can review exactly which record sections will be shared before confirming.
+  - Add clearer sharing lifecycle controls and guidance, including how a patient can manage or stop access to a previously created link, where supported by the selected SMART Health Link service.
+  - Improve recipient-side testing and instructions across phones and browsers, and make link-expiration or availability information clear when the service provides it.
+  - Evaluate a production-grade hosting service and privacy/security requirements before considering any use beyond synthetic demonstration data.
+
+The planned items above are future work; they are not represented as features that are already implemented. The current prototype does not provide its own link-revocation or recipient-access management interface.
 
 ## Files
 
