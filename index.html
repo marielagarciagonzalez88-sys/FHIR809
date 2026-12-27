@@ -463,7 +463,7 @@
         guide.label = value < 5.7 ? tr("Below 5.7% guide threshold","Por debajo del umbral de 5.7%")
           : value < 6.5 ? tr("Prediabetes guide range","Rango guía de prediabetes")
           : tr("At or above diabetes guide threshold","En o por encima del umbral de diabetes");
- else if ((codes.includes("19123-9") || codes.includes("21377-7")) && unit === "mg/dL" &&
+      } else if ((codes.includes("19123-9") || codes.includes("21377-7")) && unit === "mg/dL" &&
           (item.specimen?.type?.coding || []).some(c => c.system === "http://snomed.info/sct" && c.code === "119364003") && codes.includes("19123-9")) {
         // Compare only a serum/plasma-coded result with explicitly recorded serum.
         guide.status = null;
