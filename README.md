@@ -37,22 +37,52 @@ LabZenvora is a bilingual (English/Spanish), patient-facing SMART on FHIR R4 edu
 
 ## Launch instructions
 
-| Item | Value |
+### First URL to open
+
+**Reviewer launch URL:**  
+https://marielagarciagonzalez88-sys.github.io/FHIR809/launch.html
+
+This opens the SMART authorization page directly. The welcome page is also available at https://marielagarciagonzalez88-sys.github.io/FHIR809/ and its **Sign in** button opens the same launch page.
+
+### Sandbox and launch mode
+
+- **Sandbox/launcher:** SMART Health IT R4 sandbox at `launch.smarthealthit.org`.
+- **Launch mode:** Patient standalone launch (the app creates its own patient launch; it does not require an EHR launch).
+- **Patient data:** Choose a synthetic sandbox patient. Available patients and their records can vary.
+- **Manual reviewer configuration:** None is required for the normal walkthrough. The public client ID, scopes, redirect URI, and sandbox issuer are already configured in `launch.html`.
+
+### Public SMART configuration in the app
+
+| Setting | Value |
 | :--- | :--- |
-| First URL to open | `https://marielagarciagonzalez88-sys.github.io/FHIR809/` (welcome page; links to `launch.html` on **Sign in**) |
-| Sandbox | SMART Health IT R4 sandbox (`launch.smarthealthit.org`, synthetic patients only) |
-| Launch mode | Patient standalone launch (no EHR launch context required) |
-| Settings to enter | None for the standard reviewer walkthrough |
+| Launch mode | Patient standalone (sandbox launch option mode `3`) |
+| FHIR server (`iss`) | SMART Health IT R4 simulation server; the app builds the sandbox URL |
+| Client ID | `my_web_app` |
+| Scopes | `launch/patient openid fhirUser patient/Patient.read patient/AllergyIntolerance.read patient/Condition.read patient/MedicationRequest.read patient/Immunization.read patient/Observation.read` |
+| Redirect URI | `index.html`, relative to the deployed app origin |
+| SMART library | `fhirclient@3.0.1` |
 
-Steps:
-1. Open `https://marielagarciagonzalez88-sys.github.io/FHIR809/` and confirm *A clearer view of your lab results* and **Sign in** appear.
-2. Select **Sign in** to navigate to `launch.html`, which initiates SMART authorization (with optional language toggle between English and Spanish).
-3. On the sandbox login screen, select a synthetic patient record and continue to the app.
-4. Confirm the dashboard shows **Home**, **My results**, **Trends**, **Health summary**, and **Profile**.
-5. Open **My results**, search `718-7` (or another returned test), inspect units, reference ranges, and history, and explore **Trends** where at least two dated numeric measurements with comparable units exist.
-6. Open **Health summary**, toggle English/Spanish, and—if demonstrating the optional sharing prototype—open **Profile** and select **Create health link** to generate a SMART Health Link and QR code. Open the generated link on a phone and confirm that the health summary appears.
+Reviewers should not enter a client secret. This is a public client, and the app uses the SMART authorization flow provided by the SDK.
 
-`health.html` confirms static hosting is being served. If sign-in fails, close the tab and restart from step 1.
+### Steps to launch and test
+
+1. Open the **Reviewer launch URL** above.
+2. Wait for the SMART Health IT sandbox authorization page to load.
+3. Select a synthetic patient in the sandbox and continue through the sandbox's login/authorization prompts.
+4. Approve the requested access if prompted.
+5. The sandbox should redirect back to LabZenvora at `index.html`.
+6. Confirm that the patient dashboard loads and displays the selected patient's name and any records returned by the sandbox. The available results depend on the synthetic patient selected.
+7. Open **My results** and review the available laboratory observations. Search for a test only if it appears in the selected patient's returned results; the available tests are not guaranteed to be the same for every patient.
+8. Open **Trends**. A chart appears when there are enough dated numeric results with comparable units.
+9. Open **Health summary** and review the available conditions, allergies, medication requests, and immunizations. A section may be empty or unavailable depending on the sandbox data and request outcome.
+10. Use the language control to switch between English and Spanish. The selected language is remembered in the browser.
+11. To demonstrate the optional **Kill the Clipboard** workflow, open **Profile**, choose **Create health link**, confirm the action, and display the generated SMART Health Link/QR code. Use synthetic data only.
+
+### What a successful launch looks like
+
+A successful launch returns to LabZenvora's patient dashboard after SMART authorization. The selected patient's name and any FHIR records successfully returned by the sandbox are displayed. The dashboard should not require a hard-coded patient name or fabricated test results. If a patient has no records for a section, or a request fails, the app should show its empty/error state rather than inventing information.
+
+If authorization does not complete, restart from the Reviewer launch URL and select a synthetic patient again. Do not paste passwords, access tokens, or other private credentials into the README or a recording.
 
 ## Requirement 1: Working app and clear purpose
 - **Who it is for:** Patients reviewing laboratory results and linked health records in English or Spanish.
